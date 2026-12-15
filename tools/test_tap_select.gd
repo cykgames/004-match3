@@ -35,8 +35,13 @@ func _spy(a, b) -> void:
 	_swaps.append([a, b])
 
 func _idle(grid) -> void:
+	# Headless runs time-based tweens at high frame rates, so a long
+	# cascade (many sequential matches) can need well over 1200 frames to
+	# settle (measured up to ~2100 frames across seeds). Wait for the
+	# cascade with a generous cap instead of a tight frame limit that
+	# flakes on big cascades. Pre-existing flakiness, not W5-related.
 	var frames = 0
-	while grid.action_locked and frames < 1200:
+	while grid.action_locked and frames < 20000:
 		await get_tree().process_frame
 		frames += 1
 

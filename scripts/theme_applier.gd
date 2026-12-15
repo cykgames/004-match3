@@ -19,6 +19,7 @@ const OVERSCAN := Vector2(24, 36)
 var current_theme_index: int = 0
 var _t: float = 0.0
 var _layers: Array = []
+var _particle_tex: Texture2D = null
 
 var _parallax_root: Node2D
 var _decor_root: Node2D
@@ -51,13 +52,27 @@ func _on_level_changed(level: int) -> void:
 	apply_theme(theme_for_level(level))
 
 func apply_theme(index: int) -> void:
-	current_theme_index = posmod(index, ThemeDefsScript.theme_count())
-	var def: Dictionary = ThemeDefsScript.get_theme(current_theme_index)
+	var idx := posmod(index, ThemeDefsScript.theme_count())
+	# Same-index guard: the theme is already applied — keep node IDs stable
+	# and skip rebuild churn (level_changed fires on every new game).
+	if idx == current_theme_index and not _layers.is_empty():
+		return
+	current_theme_index = idx
+	var def: Dictionary = ThemeDefsScript.get_theme(idx)
 	_rebuild_parallax(def)
 	_rebuild_decor(def)
 	_apply_frame(def)
 	_apply_ambient(def)
 	_apply_ui(def)
+
+## Live canvas size (stretch "expand" aware); design size as fallback.
+func _viewport_size() -> Vector2:
+	var vp := get_viewport()
+	if vp != null:
+		var r := vp.get_visible_rect()
+		if r.size.x > 0.0 and r.size.y > 0.0:
+			return r.size
+	return VIEWPORT_SIZE
 
 func _process(delta: float) -> void:
 	# Idle drift: value-type math only, zero per-frame allocation.
@@ -87,6 +102,7 @@ func _rebuild_parallax(def: Dictionary) -> void:
 
 func _build_layer_visual(layer: Node2D, ldef: Dictionary) -> void:
 	var kind := str(ldef["kind"])
+	var vp := _viewport_size()
 	if kind == "gradient":
 		var grad := Gradient.new()
 		grad.colors = PackedColorArray([ldef["color_a"], ldef["color_b"]])
@@ -101,7 +117,7 @@ func _build_layer_visual(layer: Node2D, ldef: Dictionary) -> void:
 		tr.texture = tex
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_SCALE
-		tr.size = VIEWPORT_SIZE + OVERSCAN * 2.0
+		tr.size = vp + OVERSCAN * 2.0
 		tr.position = -OVERSCAN
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		layer.add_child(tr)
@@ -110,22 +126,22 @@ func _build_layer_visual(layer: Node2D, ldef: Dictionary) -> void:
 		poly.color = ldef["color"]
 		var hill_seed := float(ldef.get("hill_seed", 1.0))
 		var base_y := float(ldef.get("hill_base", 250.0))
-		var w := VIEWPORT_SIZE.x + OVERSCAN.x * 2.0
+		var w := vp.x + OVERSCAN.x * 2.0
 		var steps := 12
 		var pts := PackedVector2Array()
-		pts.append(Vector2(-OVERSCAN.x, VIEWPORT_SIZE.y + OVERSCAN.y))
+		pts.append(Vector2(-OVERSCAN.x, vp.y + OVERSCAN.y))
 		for i in range(steps + 1):
 			var x := -OVERSCAN.x + w * float(i) / float(steps)
 			var y := base_y + sin(x * 0.045 + hill_seed) * 18.0 + sin(x * 0.013 + hill_seed * 2.7) * 26.0
 			pts.append(Vector2(x, y))
-		pts.append(Vector2(VIEWPORT_SIZE.x + OVERSCAN.x, VIEWPORT_SIZE.y + OVERSCAN.y))
+		pts.append(Vector2(vp.x + OVERSCAN.x, vp.y + OVERSCAN.y))
 		poly.polygon = pts
 		layer.add_child(poly)
 	elif kind == "band":
 		var rect := ColorRect.new()
 		rect.color = ldef["color"]
 		rect.position = Vector2(-OVERSCAN.x, float(ldef.get("band_y", 300.0)))
-		rect.size = Vector2(VIEWPORT_SIZE.x + OVERSCAN.x * 2.0, float(ldef.get("band_h", 60.0)))
+		rect.size = Vector2(vp.x + OVERSCAN.x * 2.0, float(ldef.get("band_h", 60.0)))
 		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		layer.add_child(rect)
 
@@ -155,7 +171,7 @@ func _build_decor(ddef: Dictionary) -> Node2D:
 			root.add_child(_web_node(color, float(ddef.get("radius", 40.0)), int(ddef.get("corner", 0))))
 		"bats":
 			for i in range(3):
-				var bat := _circle_poly(color, 3.0, 6)
+				var bat := _bat_poly(color)
 				bat.position = Vector2(14.0 * float(i) - 14.0, 8.0 * float(i % 2))
 				root.add_child(bat)
 		"lollipop":
@@ -197,6 +213,19 @@ func _circle_poly(color: Color, radius: float, segments: int) -> Polygon2D:
 		var a := TAU * float(i) / float(segments)
 		pts.append(Vector2(cos(a), sin(a)) * radius)
 	poly.polygon = pts
+	return poly
+
+## Bat silhouette: body + two spread wings (13-point polygon). The old
+## radius-3px circles read as dots, not bats (critique 1 LOW-4).
+func _bat_poly(color: Color) -> Polygon2D:
+	var poly := Polygon2D.new()
+	poly.color = color
+	poly.polygon = PackedVector2Array([
+		Vector2(0, -2), Vector2(2, -1), Vector2(4, -3), Vector2(6, -1),
+		Vector2(5, 1), Vector2(3, 0), Vector2(1, 2), Vector2(-1, 2),
+		Vector2(-3, 0), Vector2(-5, 1), Vector2(-6, -1), Vector2(-4, -3),
+		Vector2(-2, -1),
+	])
 	return poly
 
 func _web_node(color: Color, radius: float, corner: int) -> Node2D:
@@ -276,8 +305,15 @@ func _apply_ambient(def: Dictionary) -> void:
 	if _ambient == null:
 		return
 	var a: Dictionary = def["ambient"]
+	var vp := _viewport_size()
 	_ambient.name = str(a["name"])
-	_ambient.position = Vector2(VIEWPORT_SIZE.x * 0.5, VIEWPORT_SIZE.y * 0.55)
+	_ambient.position = Vector2(vp.x * 0.5, vp.y * 0.55)
+	# 2D particles render via `texture`; give the emitter a shared
+	# procedural soft dot so the ambient FX is actually visible.
+	if _ambient.texture == null:
+		if _particle_tex == null:
+			_particle_tex = _dot_texture(8)
+		_ambient.texture = _particle_tex
 	# amount/lifetime are emitter (GPUParticles2D) properties, not material.
 	_ambient.amount = int(a["amount"])
 	_ambient.lifetime = float(a["lifetime"])
@@ -294,7 +330,20 @@ func _apply_ambient(def: Dictionary) -> void:
 	pm.scale_min = 1.0
 	pm.scale_max = 2.0
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(VIEWPORT_SIZE.x * 0.45, VIEWPORT_SIZE.y * 0.45, 0.0)
+	pm.emission_box_extents = Vector3(vp.x * 0.45, vp.y * 0.45, 0.0)
+
+## Shared procedural soft-dot particle texture (no binary asset needed).
+func _dot_texture(size_px: int) -> Texture2D:
+	var img := Image.create(size_px, size_px, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var c := float(size_px - 1) / 2.0
+	var r := float(size_px) / 2.0
+	for y in size_px:
+		for x in size_px:
+			var d := Vector2(float(x) - c, float(y) - c).length()
+			if d <= r:
+				img.set_pixel(x, y, Color(1, 1, 1, clampf(1.0 - d / r, 0.0, 1.0)))
+	return ImageTexture.create_from_image(img)
 
 # --------------------------------------------------------------------- UI ---
 
