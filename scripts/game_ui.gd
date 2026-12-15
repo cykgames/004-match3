@@ -10,6 +10,10 @@ func _ready():
         await grid.ready
     grid.try_next_match()
     Events.current_level = 1
+    # W5: normalize the theme to the level-1 identity on every new game
+    # (ThemeApplier re-applies on level_changed).
+    if Events.has_signal("level_changed"):
+        Events.level_changed.emit(1)
     
     Events.game_over.connect(func(_score): self.queue_free())
     # The border stretches with the viewport; keep the board centered in it.

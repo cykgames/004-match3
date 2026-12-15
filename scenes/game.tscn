@@ -1,4 +1,4 @@
-[gd_scene load_steps=19 format=3 uid="uid://b6do74c8c254k"]
+[gd_scene load_steps=23 format=3 uid="uid://b6do74c8c254k"]
 
 [ext_resource type="Script" path="res://scripts/game_ui.gd" id="1_tn0mm"]
 [ext_resource type="Script" path="res://scripts/score_manager.gd" id="2_btnxs"]
@@ -8,7 +8,6 @@
 [ext_resource type="Script" path="res://scripts/shuffles.gd" id="6_m5hg8"]
 [ext_resource type="Script" path="res://scripts/progress_bar.gd" id="7_jogc1"]
 [ext_resource type="Texture2D" uid="uid://2o7efm2kdp63" path="res://assets/drawables/9pr_grid.png" id="9_2i22a"]
-[ext_resource type="Script" path="res://scripts/button_shuffle.gd" id="10_lw0op"]
 [ext_resource type="Script" path="res://debug/actions.gd" id="11_rwufq"]
 [ext_resource type="Script" path="res://scripts/grid.gd" id="12_yw37i"]
 [ext_resource type="Resource" uid="uid://etwy2pef8thk" path="res://resources/bat.tres" id="13_rpufc"]
@@ -17,12 +16,29 @@
 [ext_resource type="Resource" uid="uid://c7ovlhbwxqf7g" path="res://resources/hat.tres" id="16_dqxrt"]
 [ext_resource type="Resource" uid="uid://pcg0e03y3xgx" path="res://resources/pumpkin.tres" id="17_uvfgo"]
 [ext_resource type="Script" path="res://scripts/piece_group_tweener.gd" id="18_nc1eg"]
+[ext_resource type="Script" path="res://scripts/theme_applier.gd" id="19_tha"]
+[ext_resource type="Script" path="res://scripts/fx_pool.gd" id="20_fx"]
+[ext_resource type="Script" path="res://scripts/button_feedback.gd" id="21_bf"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ff3w3"]
 bg_color = Color(0.894118, 0.490196, 0.294118, 1)
 border_width_bottom = 2
 border_color = Color(0.894118, 0.490196, 0.294118, 1)
 anti_aliasing = false
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_prog_bg"]
+bg_color = Color(0, 0, 0, 0.35)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_left = 3
+corner_radius_bottom_right = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_prog_fill"]
+bg_color = Color(0.894118, 0.490196, 0.294118, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_left = 3
+corner_radius_bottom_right = 3
 
 [node name="GameUI" type="Control"]
 texture_filter = 1
@@ -52,6 +68,15 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0.0941176, 0.121569, 0.152941, 1)
 
+[node name="ParallaxBG" type="Node2D" parent="."]
+
+[node name="Decor" type="Node2D" parent="."]
+
+[node name="AmbientFX" type="GPUParticles2D" parent="."]
+position = Vector2(108, 211)
+emitting = true
+groups = ["ambient_fx"]
+
 [node name="CoverFirstRow" type="ColorRect" parent="."]
 z_index = 1
 custom_minimum_size = Vector2(0, 10)
@@ -77,6 +102,15 @@ custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
 mouse_filter = 2
 color = Color(0.129412, 0.180392, 0.215686, 1)
+
+[node name="TopBarPanel" type="Panel" parent="HBoxContainer/TopBar"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
 [node name="HBoxContainer" type="VBoxContainer" parent="HBoxContainer/TopBar"]
 layout_mode = 1
@@ -130,6 +164,8 @@ layout_mode = 2
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("3_dsy0w")
+theme_override_styles/background = SubResource("StyleBoxFlat_prog_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_prog_fill")
 value = 50.0
 script = ExtResource("7_jogc1")
 
@@ -150,11 +186,33 @@ patch_margin_top = 8
 patch_margin_right = 8
 patch_margin_bottom = 8
 
+[node name="BoardFrame" type="Panel" parent="HBoxContainer/MarginContainer/GridBorder"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -5.0
+offset_top = -5.0
+offset_right = 5.0
+offset_bottom = 5.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
 [node name="BottomBar" type="ColorRect" parent="HBoxContainer"]
 custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
 mouse_filter = 2
 color = Color(0.129412, 0.180392, 0.215686, 1)
+
+[node name="BottomBarPanel" type="Panel" parent="HBoxContainer/BottomBar"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
 [node name="MarginContainer" type="MarginContainer" parent="HBoxContainer/BottomBar"]
 layout_mode = 1
@@ -177,19 +235,21 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("3_dsy0w")
 text = "Shuffle"
-script = ExtResource("10_lw0op")
+script = ExtResource("21_bf")
 
 [node name="Restart" type="Button" parent="HBoxContainer/BottomBar/MarginContainer/HBoxContainer"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("3_dsy0w")
 text = "Restart"
+script = ExtResource("21_bf")
 
 [node name="Back" type="Button" parent="HBoxContainer/BottomBar/MarginContainer/HBoxContainer"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("3_dsy0w")
 text = "Menu"
+script = ExtResource("21_bf")
 
 [node name="Debug_actions" type="VBoxContainer" parent="."]
 visible = false
@@ -218,8 +278,13 @@ multipliers = Array[int]([1, 2, 5, 5])
 [node name="PieceGroupTweener" type="Node2D" parent="CanvasGroup/Grid"]
 script = ExtResource("18_nc1eg")
 
+[node name="FxPool" type="Node" parent="CanvasGroup/Grid"]
+script = ExtResource("20_fx")
+
+[node name="ThemeApplier" type="Node" parent="."]
+script = ExtResource("19_tha")
+
 [connection signal="value_changed" from="HBoxContainer/TopBar/HBoxContainer/MarginContainer/CurrentLevelProgress" to="HBoxContainer/TopBar/HBoxContainer/MarginContainer/CurrentLevelProgress" method="_on_value_changed"]
-[connection signal="focus_entered" from="HBoxContainer/BottomBar/MarginContainer/HBoxContainer/Shuffle" to="HBoxContainer/BottomBar/MarginContainer/HBoxContainer/Shuffle" method="_on_focus_entered"]
 [connection signal="pressed" from="HBoxContainer/BottomBar/MarginContainer/HBoxContainer/Shuffle" to="ScoreManager" method="_on_btn_shuffle_pressed"]
 [connection signal="pressed" from="HBoxContainer/BottomBar/MarginContainer/HBoxContainer/Restart" to="." method="_on_btn_restart_pressed"]
 [connection signal="pressed" from="HBoxContainer/BottomBar/MarginContainer/HBoxContainer/Back" to="." method="_on_btn_back_pressed"]

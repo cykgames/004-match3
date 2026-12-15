@@ -36,6 +36,7 @@ func on_piece_scored(amount):
         Events.current_level += 1
         level.set_level(Events.current_level)
         score.add_score(200)
+        Events.level_changed.emit(Events.current_level)
         
     button.disabled = Events.current_level <= 0
         
@@ -47,6 +48,7 @@ func lose_level():
         print("Game Over")
         Events.game_over.emit(int(score.text))
     level.set_level(Events.current_level)
+    Events.level_changed.emit(Events.current_level)
     button.disabled = Events.current_level <= 0
 
 func on_progess_reached_zero():

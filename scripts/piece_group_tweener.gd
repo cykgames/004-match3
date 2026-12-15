@@ -32,19 +32,14 @@ func animate_score(pieces: Array, multiplier, combo):
             if _active_count == 0: animate_score_finished.emit()
         )
 
-## Score blip without the old per-piece numeric popup: that popup lingered
-## over cleared cells mid-cascade and read as a broken gray tile (a digit
-## where piece art should be). The HUD score is the only numeric readout.
+## Score blip via the pooled FxPool (no per-score AudioStreamPlayer
+## allocation). Headless runs use the Dummy audio driver; the pool skips
+## audio there. The old per-piece numeric popup stays removed: it lingered
+## over cleared cells mid-cascade and read as a broken gray tile.
 func _play_score_sound(combo: int) -> void:
-    if AudioServer.get_driver_name() == "Dummy":
-        return
-    var player := AudioStreamPlayer.new()
-    player.stream = ScoreSound
-    player.volume_db = -7.0
-    player.pitch_scale = 1 + mini(combo, MAX_COMBO_PITCH) * 0.1
-    get_tree().get_root().add_child(player)
-    player.play()
-    player.finished.connect(player.queue_free)
+    var fx = get_tree().get_first_node_in_group("fx_pool")
+    if fx != null and fx.has_method("play_score_blip"):
+        fx.play_score_blip(combo)
 
 func animate_position(pieces: Array, len_x: int, spacement: int, sprite_size: int):
     if _active_count != 0: return

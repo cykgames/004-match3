@@ -14,6 +14,7 @@ signal medium_dificulty_reached
 signal hard_dificulty_reached
 signal shuffle_requested
 signal game_over(score)
+signal level_changed(level: int)
 
 # todo: remove all of them and work with signals.
 ## Gobal variables.

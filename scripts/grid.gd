@@ -8,6 +8,16 @@ extends Node2D
 const SPRITE_SIZE = 32
 const Match3Core = preload("res://scripts/standalone/match3_core.gd")
 const PiecePrefab = preload("res://scenes/piece.tscn")
+# Piece type -> match burst color (procedural FX; no new assets).
+# Types follow PieceRes.PieceType: BAT, CANDLE, GHOST, HAT, PUMPKIN, SPIDE_WEB.
+const PIECE_FX_COLORS := {
+	1: Color(0.62, 0.45, 0.85),
+	2: Color(1.00, 0.72, 0.30),
+	3: Color(0.90, 0.93, 1.00),
+	4: Color(0.45, 0.38, 0.55),
+	5: Color(1.00, 0.50, 0.20),
+	6: Color(0.75, 0.78, 0.80),
+}
 # grid dimensions
 @export var grid_size_x = 6
 @export var grid_size_y = 8
@@ -264,6 +274,7 @@ func try_next_match() -> void:
             var multiplier = multipliers[4 - _last_match_type] # skip "NO_MATCH"
             multiplier = multiplier + _combo_count
             pieces_tweener.animate_score(scored_pieces, multiplier, _combo_count)
+            _spawn_match_fx(scored_pieces, multiplier, _combo_count)
             await pieces_tweener.animate_score_finished
         
         var indexes_removed_from_poll = match3_core.get_removed_from_poll_indexes()
@@ -300,3 +311,32 @@ func are_neighbors(a, b) -> bool:
     var h_neighbor = (row_a == row_b) and (abs(col_a - col_b) == 1)
     
     return v_neighbor or h_neighbor
+
+## W5 polish: spawn pooled match FX (particle bursts per scored piece, plus
+## a floating label for big matches / combos). Uses the FxPool ring buffers,
+## so no nodes are allocated here. Positions are grid-local (FxPool is a
+## child of Grid at the origin).
+func _spawn_match_fx(scored_pieces: Array, multiplier: int, combo: int) -> void:
+    var fx = get_tree().get_first_node_in_group("fx_pool")
+    if fx == null or not fx.has_method("spawn_burst"):
+        return
+    var centroid := Vector2.ZERO
+    var count := 0
+    var pts := 0
+    for p in scored_pieces:
+        if p == null or not is_instance_valid(p):
+            continue
+        var col: Color = PIECE_FX_COLORS.get(int(p._piece_res.type), Color.WHITE)
+        fx.spawn_burst(p.position, col, 1.0 + 0.25 * mini(combo, 4))
+        centroid += p.position
+        count += 1
+        pts += int(p._piece_res.points) * multiplier
+    if count == 0:
+        return
+    centroid /= float(count)
+    # Floating label only for big matches (4+) or cascades (combo >= 2):
+    # keeps the board readable and never lingers (0.35s rise+fade).
+    if count >= 4:
+        fx.spawn_label("+" + str(pts), centroid + Vector2(0.0, -18.0), combo)
+    elif combo >= 2:
+        fx.spawn_label("COMBO x" + str(combo + 1), centroid + Vector2(0.0, -18.0), combo)

@@ -47,3 +47,21 @@
   `tools/gen_icon.gd`); audio skipped under the headless Dummy driver.
 - Android export preset (arm64-v8a only, package `com.cykagent.match3`).
 - `match3_core.gd` (the pure match logic) is **unchanged** from upstream.
+
+## W5 polish (cykagent W5 worker, 2026-12-15)
+
+- Themed visual polish: 3 level-driven themes (Spooky Night / Candy Dawn /
+  Graveyard Mist), each with its own parallax background layer composition,
+  decor set, board frame geometry, ambient FX and UI palette.
+- **No new external assets**: all W5 visuals are procedural (gradients,
+  polygons, Line2D, StyleBoxFlat) generated at runtime by
+  `scripts/theme_defs.gd` + `scripts/theme_applier.gd`, so there is nothing
+  new to license and the APK payload is unchanged.
+- Pooled FX (`scripts/fx_pool.gd`): bounded particle bursts, floating
+  labels and score-blip audio players, all pre-allocated and reused via ring
+  buffers (no runtime node allocation in the score path).
+- UI hierarchy: themed top/bottom bar panels, rounded progress-bar fill,
+  press-feedback on all bottom-bar buttons (`scripts/button_feedback.gd`,
+  replaces `button_shuffle.gd`).
+- Verification: `tools/w5_polish_test.gd` (structural theme fingerprints,
+  FX pool bounds, UI hierarchy, theme reachability, match3_core MD5 pin).
