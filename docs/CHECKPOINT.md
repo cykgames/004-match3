@@ -226,3 +226,11 @@ approx, after `_place_grid` centering; menu New Game center (540,1067).
   `artifacts/tmp/wave1_device/004_author_menu.png`).
 - Device install note: `adb install` streamed/incremental sessions failed
   with empty errors on this unit; `adb push` + `pm install -r` works.
+
+## Audio replacement pass (2026-12-19, games_audio)
+
+BGM added (previously only score.mp3, commit `6188bc0`, not pushed):
+- **BGM**: menu + 3 level-theme tracks (OGG 45s mono 32k); scripts/globals/music.gd A/B crossfade on Events.level_changed.
+- **SFX**: game-over sting; original score.mp3 untouched.
+- **Credits**: CREDITS.md per-track source page + OGA-BY 3.0 + download date.
+- **APK**: 27.24 -> 27.92 MB (+0.68 MB, within +3 MB budget).
