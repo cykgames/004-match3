@@ -21,6 +21,11 @@ func _ready():
         get_window().size *= 2
         get_window().position = Vector2.ZERO
     Events.game_over.connect(on_game_over)
+    # Audio layer only: the menu track plays on the title screen (Music
+    # autoload, no-op in headless). Gameplay untouched.
+    var mm := get_node_or_null("/root/Music")
+    if mm != null and mm.has_method("play_menu"):
+        mm.call("play_menu")
     # Android hardware back button (Window signal, API 33+ handled by Godot).
     get_window().go_back_requested.connect(_on_go_back_request)
     # UI roots are Controls parented to a Node2D: their anchor reference
@@ -36,6 +41,10 @@ func on_game_over(score):
         _best_score = int(score)
         _save_best_score()
     _refresh_best_label()
+    # Audio layer only: game-over sting (Music autoload, no-op in headless).
+    var mm := get_node_or_null("/root/Music")
+    if mm != null and mm.has_method("play_game_over"):
+        mm.call("play_game_over")
     _clear_ui_game_over()
     ui_game_over = UiGameOverPrefab.instantiate()
     ui_game_over.init(score)
@@ -79,6 +88,10 @@ func back_to_menu():
     _clear_ui_game()
     _clear_ui_game_over()
     _refresh_best_label()
+    # Audio layer only: returning to the menu restores the menu track.
+    var mm := get_node_or_null("/root/Music")
+    if mm != null and mm.has_method("play_menu"):
+        mm.call("play_menu")
 
 # The game / game-over screens can free themselves (game_over signal,
 # "Main Menu" button), so references may be freed instances: always guard

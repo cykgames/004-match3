@@ -17,6 +17,25 @@
   formal SPDX license).
 - `screenshots/` preview images are from the same upstream repo.
 
+### BGM + game-over SFX (audio-replacement pass, 2026-12-19)
+
+The game previously had **no BGM** (only the score blip above). This pass adds
+one menu track plus one track per level theme (`scripts/globals/music.gd`,
+A/B crossfade on `Events.level_changed`), and a one-shot game-over sting.
+All tracks trimmed to 45 s, mono, 32 kbps OGG. Downloaded 2026-12-19; source
+pages and licenses verified per track:
+
+| File | Track | Source page | License |
+|---|---|---|---|
+| `assets/audio/bgm/menu.ogg` | Chill Main Menu Music | https://opengameart.org/content/chill-main-menu-music | OGA-BY 3.0 |
+| `assets/audio/bgm/theme0_spooky_night.ogg` | Creepy Forest F | https://opengameart.org/content/creepy-forest-f | OGA-BY 3.0 |
+| `assets/audio/bgm/theme1_candy_dawn.ogg` | Adventure Time | https://opengameart.org/content/adventure-time | CC0 |
+| `assets/audio/bgm/theme2_graveyard_mist.ogg` | Cave Theme | https://opengameart.org/content/cave-theme | OGA-BY 3.0 |
+| `assets/audio/game_over.ogg` | lowDown (Digital Audio) | https://kenney.nl/assets/digital-audio | CC0 1.0 |
+
+OGA-BY 3.0 requires attribution — this table is that attribution.
+CC0 = public domain dedication, credited as good practice.
+
 ## Fonts
 
 - **Terminal Grotesque** by Tyler Finck (Sursly) — `assets/fonts/terminal-grotesque.ttf`
