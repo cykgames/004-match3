@@ -7,6 +7,8 @@ class_name Piece
 @onready var label_index = $Debug_index
 @onready var texture_rect = $TextureRect
 signal piece_clicked(piece: Piece)
+## dir = dominant swipe axis as a one-cell grid step (x column, y row).
+signal piece_swiped(piece: Piece, dir: Vector2i)
 signal action_animation_finished
 var _interactable: bool = true
 var _grid_size_x: int

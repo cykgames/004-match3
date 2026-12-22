@@ -227,6 +227,34 @@ approx, after `_place_grid` centering; menu New Game center (540,1067).
 - Device install note: `adb install` streamed/incremental sessions failed
   with empty errors on this unit; `adb push` + `pm install -r` works.
 
+## Swipe-to-swap input (2026-12-22, A57_kungshami-games)
+
+User request: swipe direction should decide the swap (old flow was Godot
+built-in drag-drop, i.e. the drop had to land ONTO the neighbour's rect, and
+tap-tap existed separately).
+
+- `scripts/piece_texture.gd`: removed `_get_drag_data`/`_drop_data` drag-drop;
+  `_gui_input` now tracks press → drag → release. Crossing `SWIPE_THRESHOLD`
+  (12 logical px, cell = 32) emits `Piece.piece_swiped(piece, dir)` with the
+  dominant axis as a one-cell step (`_swipe_dir`, ties go horizontal). A
+  committed swipe swallows the rest of the gesture (no second swap, no tap).
+  Releasing under the threshold inside the rect still emits `piece_clicked`
+  (tap-tap selection kept). Out-of-rect release is dropped silently.
+- `scripts/piece.gd`: added `signal piece_swiped(piece, dir)`.
+- `scripts/grid.gd`: `_on_piece_swiped` resolves the neighbour
+  (`index + dir.x + dir.y*grid_size_x`), rejects out-of-board / dispenser row /
+  non-interactable targets, clears selection and emits `Events.swap_requested`;
+  `on_swap_requested` is unchanged, so an invalid swap still plays the
+  swap-out + swap-back animation (the "bounce back to own cell").
+- `tools/test_swipe.gd` + `.tscn`: 30 headless checks — direction mapping,
+  neighbour index for 4 dirs, diagonal dominance, sub-threshold = tap, edge /
+  dispenser / locked ignore, invalid swap restores indexes+positions+array,
+  plus 2 end-to-end gestures pushed through `Viewport.push_input` (touch +
+  mouse) so the real Control drag-focus routing is exercised.
+- Verified headless 2026-12-22: TEST_SWIPE 30/30, TEST_TAP_SELECT 13/13,
+  TEST_CORE 12/12. **On-device not re-verified** (no adb device attached).
+- README controls + project.godot description updated (drag → swipe).
+
 ## Audio replacement pass (2026-12-19, games_audio)
 
 BGM added (previously only score.mp3, commit `6188bc0`, not pushed):

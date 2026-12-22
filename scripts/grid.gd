@@ -39,7 +39,8 @@ var _combo_count = 0
 # the array containin the pieces
 var pieces: Array[Piece] = []
 # Tap-tap selection (fun-review H3): first tap selects, second adjacent tap
-# swaps. Drag-and-drop still routes through Events.swap_requested unchanged.
+# swaps. Swipe gestures (_on_piece_swiped) and taps both end up emitting
+# Events.swap_requested, so on_swap_requested stays the single swap gate.
 var _selected: Piece = null
 # most of the "match_3 logic" goes in there
 # if a function needs to change the state, it will be in 
@@ -161,6 +162,31 @@ func _on_piece_clicked(p: Piece) -> void:
         _selected = p
         p.set_selected(true)
 
+## Swipe handler: a swipe commits a swap with the neighbour one cell in the
+## swipe direction (dominant axis resolved by piece_texture). Out-of-board or
+## non-interactable targets are ignored, so the piece simply stays put; a
+## neighbour swap that yields no match is undone by on_swap_requested (the
+## piece animates back to its own cell).
+func _on_piece_swiped(p: Piece, dir: Vector2i) -> void:
+    if action_locked or p == null or not is_instance_valid(p):
+        return
+    if not p._interactable or p.index < 0 or dir == Vector2i.ZERO:
+        return
+    var col = p.index % grid_size_x
+    @warning_ignore("integer_division")
+    var row = int(p.index / grid_size_x)
+    var target_col = col + dir.x
+    var target_row = row + dir.y
+    if target_col < 0 or target_col >= grid_size_x:
+        return
+    if target_row < 0 or target_row >= grid_size_y:
+        return
+    var neighbor: Piece = pieces[target_row * grid_size_x + target_col]
+    if neighbor == null or not is_instance_valid(neighbor) or not neighbor._interactable:
+        return
+    _clear_selection()
+    Events.swap_requested.emit(p, neighbor)
+
 func _clear_selection() -> void:
     if _selected != null and is_instance_valid(_selected):
         _selected.set_selected(false)
@@ -182,6 +208,7 @@ func create_piece_as_child(index) -> Piece:
     add_child(new_piece)
     new_piece.index = index
     new_piece.piece_clicked.connect(_on_piece_clicked)
+    new_piece.piece_swiped.connect(_on_piece_swiped)
     
     return new_piece
 

@@ -12,8 +12,9 @@ A Halloween-themed **match-3 puzzle**. Based on the MIT-licensed
 
 ## How to play
 
-- **Drag a piece onto an adjacent piece** to swap them (touch or mouse).
-  A swap only sticks if it makes a match of 3+; otherwise it swaps back.
+- **Swipe a piece in any direction** (or tap a piece then tap an adjacent
+  piece) to swap it with that neighbour. The swipe direction decides the
+  target; if the swap makes no match of 3+ it slides back to its own cell.
 - Match 3 / 4 / 5 / T-shapes score points; cascades build combos.
 - The top bar shows your **score**, the **level** counter, and a level-up
   progress bar that drains over time — keep matching to stay alive.
@@ -26,7 +27,8 @@ A Halloween-themed **match-3 puzzle**. Based on the MIT-licensed
 
 | Input | Action |
 |---|---|
-| Drag piece → adjacent piece | Swap (touch / mouse) |
+| Swipe piece (any direction) | Swap with the neighbour in that direction; no match → bounces back (touch / mouse) |
+| Tap piece, then tap adjacent piece | Swap (same rules) |
 | Shuffle button | Shuffle board (costs 1 level) |
 | Restart button | New run |
 | Menu button | Back to title |
@@ -60,8 +62,10 @@ Package `com.cykagent.match3`, arm64-v8a only, portrait.
 ## Verify (headless)
 
 ```sh
-godot --headless --path . res://tools/test_core.tscn   # 12 core unit tests, expect TEST_CORE PASS
-godot --headless --path . res://tools/autoplay.tscn    # 65s autoplay bot, expect AUTOPLAY PASS
+godot --headless --path . res://tools/test_core.tscn      # 12 core unit tests, expect TEST_CORE PASS
+godot --headless --path . res://tools/test_swipe.tscn     # 30 swipe-input checks, expect TEST_SWIPE PASS
+godot --headless --path . res://tools/test_tap_select.tscn # 13 tap-tap checks, expect TEST_TAP_SELECT PASS
+godot --headless --path . res://tools/autoplay.tscn       # 65s autoplay bot, expect AUTOPLAY PASS
 ```
 
 ## Handoff / debugging
