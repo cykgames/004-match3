@@ -8,16 +8,20 @@ extends Node2D
 const SPRITE_SIZE = 32
 const Match3Core = preload("res://scripts/standalone/match3_core.gd")
 const PiecePrefab = preload("res://scenes/piece.tscn")
-# Piece type -> match burst color (procedural FX; no new assets).
-# Types follow PieceRes.PieceType: BAT, CANDLE, GHOST, HAT, PUMPKIN, SPIDE_WEB.
+# Piece type -> match burst color. Aligned with the candy palette
+# (vivid, well-separated hues: red / orange / yellow / green / blue / purple).
 const PIECE_FX_COLORS := {
-	1: Color(0.62, 0.45, 0.85),
-	2: Color(1.00, 0.72, 0.30),
-	3: Color(0.90, 0.93, 1.00),
-	4: Color(0.45, 0.38, 0.55),
-	5: Color(1.00, 0.50, 0.20),
-	6: Color(0.75, 0.78, 0.80),
+	1: Color(0.96, 0.22, 0.30),
+	2: Color(1.00, 0.58, 0.14),
+	3: Color(1.00, 0.90, 0.22),
+	4: Color(0.22, 0.86, 0.46),
+	5: Color(0.22, 0.50, 1.00),
+	6: Color(0.74, 0.30, 1.00),
 }
+## Chain escalation cap: each special blast wave adds +1 multiplier up to this.
+const MAX_CHAIN_BONUS := 4
+## Hard safety bound for special chain expansion (the fixpoint is <= N anyway).
+const MAX_CHAIN_WAVES := 12
 # grid dimensions
 @export var grid_size_x = 6
 @export var grid_size_y = 8
@@ -46,6 +50,24 @@ var _selected: Piece = null
 # if a function needs to change the state, it will be in 
 # this script instead
 var match3_core: Match3Core
+# --- special pieces / chain reactions (candy pass) ---
+## Cells involved in the last accepted swap ([a.index, b.index] after swap);
+## consumed by the first try_next_match() iteration to place the new special.
+var _last_swap_cells: Array = []
+## Swap-triggered clear plan (special+special / rainbow pairing), consumed by
+## the first iteration as extra chain seeds.
+var _pending_special_clear: Array = []
+## Bonus multiplier from the deepest chain wave this iteration.
+var _chain_bonus := 0
+## [[cell_index, special_kind], ...] produced by _expand_chain() for FX.
+var _chain_origins: Array = []
+## Specials are only CREATED after the first accepted player swap, so the
+## opening cascade stays special-free (and the headless swap tests stay valid).
+var _specials_armed := false
+## Running count of specials created this game (also read by tests).
+var _special_created := 0
+var _shake_tween: Tween = null
+var _shake_base := Vector2.ZERO
 
 func _ready() -> void:
     rng.randomize()
@@ -59,6 +81,7 @@ func _ready() -> void:
     Events.shuffle_requested.connect(on_shuffle_requested)
     Events.medium_dificulty_reached.connect(func(): current_diffuculty += 1)
     Events.hard_dificulty_reached.connect(func(): current_diffuculty += 1)
+    _shake_base = position
 
     for i in range(grid_size_x * grid_size_y):
         pieces.push_back(null)
@@ -127,13 +150,23 @@ func on_swap_requested(a, b) -> void:
         return
     if not (a._interactable and b._interactable):
         return
-        
+
+    var fx = _fx_pool()
     lock_actions()
     await swap_pieces(a, b)
     var candidates = match3_core.get_candidate_matches_as_arrays(pieces, cmp_func)
-    if candidates.is_empty():
+    var plan: Array = _plan_special_swap(a, b)
+    if candidates.is_empty() and plan.is_empty():
+        if fx != null and fx.has_method("play_event_fx"):
+            fx.play_event_fx("invalid", (a.position + b.position) * 0.5, Color(1.0, 0.45, 0.40), 0)
         await swap_pieces(a, b)
-        
+    else:
+        _specials_armed = true
+        _pending_special_clear = plan
+        _last_swap_cells = [a.index, b.index]
+        if fx != null and fx.has_method("play_event_fx"):
+            fx.play_event_fx("swap", b.position, Color.WHITE, 0)
+
     unlock_actions()
     try_next_match()
 
@@ -263,11 +296,14 @@ func try_next_match() -> void:
     # VERY IMPORTANT. NOT USE BEFORE READ.
     
     if action_locked:
+        __debug_match_call_count -= 1
         return
     
     lock_actions()
     require_update = true
     _combo_count = -1
+    var swapped_cells: Array = _last_swap_cells.duplicate()
+    _last_swap_cells = []
     # require update is triggered when there is "candidates"
     # candidates are matchable-pieces (pieces that can be scored)
     while require_update:
@@ -291,23 +327,62 @@ func try_next_match() -> void:
         var candidates = match3_core.get_candidate_matches_as_arrays(pieces, cmp_func)
         
         var next_match: Match3Core.MatchData = match3_core.get_most_valuable_match(candidates)
-        match3_core.remove_from_poll(next_match.indexes)
-        
-        require_update = not candidates.is_empty()
-        
-        var scored_pieces: Array = next_match.indexes.map(func(x): return pieces[x])
+
+        # Special piece creation: a 4-match / T-shape / 5-match upgrades one
+        # of the matched cells into a striped / bomb / rainbow special that
+        # survives the clear (unless a same-iteration blast hits it).
+        var spawn_cell := -1
+        var spawn_kind: int = Piece.Special.NONE
+        if _specials_armed and next_match.type != Match3Core.MatchType.NO_MATCH:
+            spawn_kind = _kind_for_match(next_match)
+            if spawn_kind != Piece.Special.NONE:
+                spawn_cell = _pick_special_cell(next_match, swapped_cells)
+                if spawn_cell >= 0 and (pieces[spawn_cell] == null or not is_instance_valid(pieces[spawn_cell])):
+                    spawn_cell = -1
+                    spawn_kind = Piece.Special.NONE
+
+        var seeds: Array = []
+        for i in next_match.indexes:
+            if i != spawn_cell:
+                seeds.append(i)
+        if _combo_count == 0 and not _pending_special_clear.is_empty():
+            seeds.append_array(_pending_special_clear)
+        if _combo_count == 0:
+            _pending_special_clear = []
+
+        # Chain expansion: every special caught in the clear fires its own
+        # blast (row / col / 3x3 / color sweep), which can hit more specials.
+        var cleared: Array = _expand_chain(seeds)
+        if not cleared.is_empty():
+            match3_core.remove_from_poll(cleared)
+
+        require_update = (not candidates.is_empty()) or (not cleared.is_empty())
+
+        if spawn_cell >= 0 and not (spawn_cell in cleared):
+            var sp: Piece = pieces[spawn_cell]
+            if sp != null and is_instance_valid(sp):
+                sp.make_special(spawn_kind, int(sp._piece_res.type))
+                _special_created += 1
+                _spawn_special_create_fx(sp, spawn_kind)
+
+        var scored_pieces: Array = []
+        for i in cleared:
+            if i >= 0 and i < pieces.size() and pieces[i] != null and is_instance_valid(pieces[i]):
+                scored_pieces.append(pieces[i])
         if not scored_pieces.is_empty():
-            _last_match_type = next_match.type
-            var multiplier = multipliers[4 - _last_match_type] # skip "NO_MATCH"
-            multiplier = multiplier + _combo_count
+            var base_mult: int = 1
+            if next_match.type != Match3Core.MatchType.NO_MATCH:
+                _last_match_type = next_match.type
+                base_mult = multipliers[4 - int(_last_match_type)] # skip "NO_MATCH"
+            var multiplier: int = base_mult + _combo_count + _chain_bonus
             pieces_tweener.animate_score(scored_pieces, multiplier, _combo_count)
             _spawn_match_fx(scored_pieces, multiplier, _combo_count)
+            _spawn_chain_fx(_chain_origins, _combo_count)
             await pieces_tweener.animate_score_finished
         
-        var indexes_removed_from_poll = match3_core.get_removed_from_poll_indexes()
-        
-        for i in indexes_removed_from_poll:
-            pieces[i].queue_free()
+        for i in cleared:
+            if pieces[i] != null and is_instance_valid(pieces[i]):
+                pieces[i].queue_free()
             pieces[i] = null
         
     unlock_actions()
@@ -321,6 +396,10 @@ func try_next_match() -> void:
 ## check for equality. 
 func cmp_func(a: Piece, b: Piece) -> bool:
     if a.used or b.used: return false
+    # Rainbow color bombs never join a normal color match; they only fire
+    # through the swap / chain paths.
+    if a.special == Piece.Special.RAINBOW or b.special == Piece.Special.RAINBOW:
+        return false
     
     var match_with = b._piece_res.matches.any(func (x):
         return x == a._piece_res.type
@@ -339,12 +418,252 @@ func are_neighbors(a, b) -> bool:
     
     return v_neighbor or h_neighbor
 
+# ---------------------------------------------------------------- specials --
+
+func _fx_pool():
+    return get_tree().get_first_node_in_group("fx_pool")
+
+## MatchData -> special kind to create.
+func _kind_for_match(next_match: Match3Core.MatchData) -> int:
+    match next_match.type:
+        Match3Core.MatchType.MATCH_4:
+            var idxs: Array = next_match.indexes
+            if idxs.size() >= 2:
+                var r0 := int(idxs[0] / grid_size_x)
+                var r1 := int(idxs[1] / grid_size_x)
+                # Horizontal 4-match -> row clearer; vertical -> column clearer.
+                return Piece.Special.STRIPED_H if r0 == r1 else Piece.Special.STRIPED_V
+            return Piece.Special.STRIPED_H
+        Match3Core.MatchType.MATCH_T:
+            return Piece.Special.BOMB
+        Match3Core.MatchType.MATCH_5:
+            return Piece.Special.RAINBOW
+    return Piece.Special.NONE
+
+## Which matched cell becomes the special. Prefers the cell the player just
+## swapped into, then the T junction, then the sequence middle.
+func _pick_special_cell(next_match: Match3Core.MatchData, swapped_cells: Array) -> int:
+    var idxs: Array = next_match.indexes
+    if idxs.is_empty():
+        return -1
+    if swapped_cells.size() == 2:
+        if swapped_cells[1] in idxs:
+            return swapped_cells[1]
+        if swapped_cells[0] in idxs:
+            return swapped_cells[0]
+    if next_match.type == Match3Core.MatchType.MATCH_T:
+        for i in idxs:
+            var r: int = int(i / grid_size_x)
+            var c: int = int(i) % int(grid_size_x)
+            var nr := 0
+            var nc := 0
+            for j in idxs:
+                if int(j / grid_size_x) == r:
+                    nr += 1
+                if j % grid_size_x == c:
+                    nc += 1
+            if nr >= 3 and nc >= 3:
+                return i
+        return idxs[idxs.size() / 2]
+    if next_match.type == Match3Core.MatchType.MATCH_5:
+        return idxs[2] if idxs.size() > 2 else idxs[0]
+    if next_match.type == Match3Core.MatchType.MATCH_4:
+        return idxs[1] if idxs.size() > 1 else idxs[0]
+    return -1
+
+## A cell is blastable when it is a real board cell (not the hidden dispenser
+## row 0) holding a live piece.
+func _blast_ok(i: int) -> bool:
+    return i >= 0 and i < pieces.size() and int(i / grid_size_x) >= 1 \
+        and pieces[i] != null and is_instance_valid(pieces[i])
+
+## Cells a special piece clears when it fires.
+func _blast_targets(i: int, p: Piece) -> Array:
+    var r: int = int(i / grid_size_x)
+    var c: int = int(i) % int(grid_size_x)
+    var out: Array = []
+    match p.special:
+        Piece.Special.STRIPED_H:
+            for cc in range(grid_size_x):
+                out.append(r * grid_size_x + cc)
+        Piece.Special.STRIPED_V:
+            for rr in range(1, grid_size_y):
+                out.append(rr * grid_size_x + c)
+        Piece.Special.BOMB:
+            for rr in range(maxi(1, r - 1), mini(grid_size_y - 1, r + 1) + 1):
+                for cc in range(maxi(0, c - 1), mini(grid_size_x - 1, c + 1) + 1):
+                    out.append(rr * grid_size_x + cc)
+        Piece.Special.RAINBOW:
+            var t: int = p.rainbow_color if p.rainbow_color >= 0 else int(p._piece_res.type)
+            for j in range(grid_size_x, grid_size_x * grid_size_y):
+                if pieces[j] != null and is_instance_valid(pieces[j]) \
+                        and int(pieces[j]._piece_res.type) == t:
+                    out.append(j)
+    return out
+
+## BFS through specials to fixpoint. Returns the sorted deduped list of all
+## cleared board cells; specials found in the set expand their blast first.
+func _expand_chain(seeds: Array) -> Array:
+    var cleared := {}
+    var queue: Array = []
+    for i in seeds:
+        if _blast_ok(i) and not cleared.has(i):
+            cleared[i] = 0
+            queue.push_back(i)
+    var head := 0
+    var max_wave := 0
+    _chain_origins = []
+    while head < queue.size():
+        var i: int = queue[head]
+        head += 1
+        var p: Piece = pieces[i]
+        if p == null or not is_instance_valid(p) or p.special == Piece.Special.NONE:
+            continue
+        var wave: int = int(cleared[i]) + 1
+        if wave > MAX_CHAIN_WAVES:
+            continue
+        _chain_origins.append([i, p.special])
+        var added: Array = []
+        for t in _blast_targets(i, p):
+            if _blast_ok(t) and not cleared.has(t):
+                cleared[t] = wave
+                added.append(t)
+        if not added.is_empty():
+            queue.append_array(added)
+            max_wave = maxi(max_wave, wave)
+    _chain_bonus = mini(max_wave, MAX_CHAIN_BONUS)
+    var out: Array = cleared.keys()
+    out.sort()
+    return out
+
+func _dedup_indexes(arr: Array) -> Array:
+    var seen := {}
+    var out: Array = []
+    for x in arr:
+        if not seen.has(x):
+            seen[x] = true
+            out.append(x)
+    return out
+
+## Swap-triggered special plans (before any normal match check): returns the
+## seed cells to clear, or [] when the pair does not combine.
+func _plan_special_swap(a: Piece, b: Piece) -> Array:
+    if a == null or b == null:
+        return []
+    var sa: int = a.special
+    var sb: int = b.special
+    if sa == Piece.Special.NONE and sb == Piece.Special.NONE:
+        return []
+    var ia: int = a.index
+    var ib: int = b.index
+    if ia < 0 or ib < 0:
+        return []
+    var N: int = grid_size_x * grid_size_y
+    # rainbow + rainbow: wipe the whole board.
+    if sa == Piece.Special.RAINBOW and sb == Piece.Special.RAINBOW:
+        var all_cells: Array = []
+        for i in range(grid_size_x, N):
+            all_cells.append(i)
+        return all_cells
+    # rainbow + anything: clear every piece of the partner's color. If the
+    # partner is itself a special, convert that whole color into the same
+    # special kind first so the expansion detonates them all (chain).
+    if sa == Piece.Special.RAINBOW or sb == Piece.Special.RAINBOW:
+        var rain: Piece = a if sa == Piece.Special.RAINBOW else b
+        var other: Piece = b if sa == Piece.Special.RAINBOW else a
+        var rain_idx: int = ia if a == rain else ib
+        var target_type: int = int(other._piece_res.type)
+        var kind: int = other.special
+        var out: Array = []
+        if kind != Piece.Special.NONE and kind != Piece.Special.RAINBOW:
+            for i in range(grid_size_x, N):
+                var q: Piece = pieces[i]
+                if q != null and is_instance_valid(q) and q != rain \
+                        and int(q._piece_res.type) == target_type \
+                        and q.special == Piece.Special.NONE:
+                    q.make_special(kind, target_type)
+                    out.append(i)
+        else:
+            for i in range(grid_size_x, N):
+                var q2: Piece = pieces[i]
+                if q2 != null and is_instance_valid(q2) and q2 != rain \
+                        and int(q2._piece_res.type) == target_type:
+                    out.append(i)
+        out.append(rain_idx)
+        return _dedup_indexes(out)
+    # both are striped/bomb specials: combined effect centred on b's cell.
+    if sa != Piece.Special.NONE and sb != Piece.Special.NONE:
+        var striped_a: bool = sa == Piece.Special.STRIPED_H or sa == Piece.Special.STRIPED_V
+        var striped_b: bool = sb == Piece.Special.STRIPED_H or sb == Piece.Special.STRIPED_V
+        var rb: int = int(ib / grid_size_x)
+        var cb: int = int(ib) % int(grid_size_x)
+        var out2: Array = []
+        if sa == Piece.Special.BOMB and sb == Piece.Special.BOMB:
+            for r in range(maxi(1, rb - 2), mini(grid_size_y - 1, rb + 2) + 1):
+                for c in range(maxi(0, cb - 2), mini(grid_size_x - 1, cb + 2) + 1):
+                    out2.append(r * grid_size_x + c)
+            return _dedup_indexes(out2)
+        if striped_a and striped_b:
+            for c in range(grid_size_x):
+                out2.append(rb * grid_size_x + c)
+            for r in range(1, grid_size_y):
+                out2.append(r * grid_size_x + cb)
+            return _dedup_indexes(out2)
+        if (striped_a and sb == Piece.Special.BOMB) or (striped_b and sa == Piece.Special.BOMB):
+            for r in range(maxi(1, rb - 1), mini(grid_size_y - 1, rb + 1) + 1):
+                for c in range(grid_size_x):
+                    out2.append(r * grid_size_x + c)
+            for r2 in range(1, grid_size_y):
+                for c2 in range(maxi(0, cb - 1), mini(grid_size_x - 1, cb + 1) + 1):
+                    out2.append(r2 * grid_size_x + c2)
+            return _dedup_indexes(out2)
+    return []
+
+## FX for a newly created special piece (chime + its match-type flourish).
+func _spawn_special_create_fx(p: Piece, kind: int) -> void:
+    var fx = _fx_pool()
+    if fx == null or not fx.has_method("play_event_fx"):
+        return
+    var col: Color = PIECE_FX_COLORS.get(int(p._piece_res.type), Color.WHITE)
+    match kind:
+        Piece.Special.BOMB:
+            fx.play_event_fx("mt", p.position, col, _combo_count)
+        Piece.Special.RAINBOW:
+            fx.play_event_fx("m5", p.position, col, _combo_count)
+        _:
+            fx.play_event_fx("m4", p.position, col, _combo_count)
+
+## FX for specials that fired during the chain expansion.
+func _spawn_chain_fx(origins: Array, combo: int) -> void:
+    if origins.is_empty():
+        return
+    var fx = _fx_pool()
+    if fx == null or not fx.has_method("play_event_fx"):
+        return
+    for entry in origins:
+        var i: int = int(entry[0])
+        var kind: int = int(entry[1])
+        if i < 0 or i >= pieces.size():
+            continue
+        var p: Piece = pieces[i]
+        if p == null or not is_instance_valid(p):
+            continue
+        var col: Color = PIECE_FX_COLORS.get(int(p._piece_res.type), Color.WHITE)
+        var fx_kind := "bomb"
+        match kind:
+            Piece.Special.STRIPED_H: fx_kind = "stripe_h"
+            Piece.Special.STRIPED_V: fx_kind = "stripe_v"
+            Piece.Special.BOMB: fx_kind = "bomb"
+            Piece.Special.RAINBOW: fx_kind = "rainbow"
+        fx.play_event_fx(fx_kind, p.position, col, combo)
+    fx.shake(minf(0.35 + 0.12 * minf(float(origins.size()), 4.0), 0.9), 0.20)
+
 ## W5 polish: spawn pooled match FX (particle bursts per scored piece, plus
 ## a floating label for big matches / combos). Uses the FxPool ring buffers,
 ## so no nodes are allocated here. Positions are grid-local (FxPool is a
 ## child of Grid at the origin).
 func _spawn_match_fx(scored_pieces: Array, multiplier: int, combo: int) -> void:
-    var fx = get_tree().get_first_node_in_group("fx_pool")
+    var fx = _fx_pool()
     if fx == null or not fx.has_method("spawn_burst"):
         return
     var centroid := Vector2.ZERO
@@ -365,6 +684,9 @@ func _spawn_match_fx(scored_pieces: Array, multiplier: int, combo: int) -> void:
     if count == 0:
         return
     centroid /= float(count)
+    # Chain / cascade escalation sound: one rising blip per extra wave.
+    if combo >= 1 and fx.has_method("play_sfx"):
+        fx.play_sfx("chain", 1.0 + 0.08 * mini(combo, 6), -2.0)
     # VFX pass: one-shot screen flash for big cascades / combo pops only
     # (never on plain 3-matches or every swap). No-op in headless.
     if combo >= 2 or count >= 5:
@@ -378,3 +700,16 @@ func _spawn_match_fx(scored_pieces: Array, multiplier: int, combo: int) -> void:
         fx.spawn_label("+" + str(pts), centroid + Vector2(0.0, -18.0), combo)
     elif combo >= 2:
         fx.spawn_label("COMBO x" + str(combo + 1), centroid + Vector2(0.0, -18.0), combo)
+
+## Decaying board shake (2D grid offset; the project has no Camera2D).
+## Headless is a no-op so layout tests keep exact positions.
+func shake(strength: float = 0.5, duration: float = 0.18) -> void:
+    var fx = _fx_pool()
+    if fx != null and fx.has_method("shake"):
+        fx.shake(strength, duration)
+
+func reset_fx_state() -> void:
+    if _shake_tween != null and _shake_tween.is_valid():
+        _shake_tween.kill()
+    _shake_tween = null
+    position = _shake_base

@@ -36,6 +36,20 @@ pages and licenses verified per track:
 OGA-BY 3.0 requires attribution — this table is that attribution.
 CC0 = public domain dedication, credited as good practice.
 
+## Candy art + SFX (cykbot4, 2026-12-24)
+
+No third-party assets: everything in this pass is generated in-repo by
+Python scripts (scripts are committed alongside the outputs):
+
+- `tools/gen_candy_art.py` → `assets/drawables/candy/*.png`: six glossy
+  candy tokens (red jelly / orange square / yellow drop / green diamond /
+  blue hexagon / purple star) plus special-piece markers (horizontal and
+  vertical stripes, golden bomb ring, rainbow sprinkle ball). PIL/numpy
+  procedural drawing.
+- `tools/gen_sfx.py` → `assets/audio/sfx/*.wav`: twelve synthesized sound
+  effects (match_3/4/T/5, special_create, stripe_h/v, bomb, rainbow, chain,
+  swap, invalid). numpy-only synthesis, 16-bit PCM 44.1 kHz.
+
 ## Fonts
 
 - **Terminal Grotesque** by Tyler Finck (Sursly) — `assets/fonts/terminal-grotesque.ttf`

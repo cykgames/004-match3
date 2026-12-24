@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="PieceRes" load_steps=3 format=3 uid="uid://pcg0e03y3xgx"]
 
 [ext_resource type="Script" path="res://resources/scripts/piece_res.gd" id="1_47dpa"]
-[ext_resource type="Texture2D" uid="uid://di7eja2iwy37c" path="res://assets/drawables/pumpkin.png" id="2_1iwn7"]
+[ext_resource type="Texture2D" path="res://assets/drawables/candy/candy_5_blue_hexagon.png" id="2_1iwn7"]
 
 [resource]
 script = ExtResource("1_47dpa")

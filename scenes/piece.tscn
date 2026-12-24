@@ -25,7 +25,8 @@ size_flags_vertical = 4
 mouse_filter = 0
 mouse_default_cursor_shape = 0
 texture = ExtResource("2_v3wnf")
-stretch_mode = 2
+expand_mode = 1
+stretch_mode = 5
 script = ExtResource("3_k0mmm")
 
 [node name="Debug_index" type="Label" parent="."]
