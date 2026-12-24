@@ -262,3 +262,24 @@ BGM added (previously only score.mp3, commit `6188bc0`, not pushed):
 - **SFX**: game-over sting; original score.mp3 untouched.
 - **Credits**: CREDITS.md per-track source page + OGA-BY 3.0 + download date.
 - **APK**: 27.24 -> 27.92 MB (+0.68 MB, within +3 MB budget).
+
+## VFX pass 2 (2026-12-24, visual_pass_04)
+
+Dimensional/realistic pass on top of vfx pass 1 (flat vector pieces):
+- **Pieces**: generated shaded sprite variants (assets/drawables/vfx2/*.png,
+  offline stdlib-Python generator: diagonal gradient body shading, top-left
+  specular, thin darker outline, inner AO, source-hue re-tint so the cute
+  palette survives). piece.gd loads the vfx2 variant when present (flat
+  original stays fallback) + lazy GlowFx.blob_shadow_2d drop shadow per
+  piece (z -2, shared shadow.png texture, no per-frame allocation).
+- **Board**: BoardFrame gets a tiled detail_noise grain overlay child
+  (created once, StyleBoxFlat untouched so w5 fingerprint still passes).
+- **Backdrop**: gradient layers gain a cached procedural star field
+  (108x192, seeded, generated once per process) + tighter moon-glow core;
+  band layers gain a stretched additive fog sprite.
+- **Kit fix**: glow_fx.gd DEPTH_DRAW_NEVER -> no_depth_test (4.7 API).
+- **Harness**: shot_vfx.gd selected-shot no longer quits before the pop shot.
+- Verified headless 2026-12-24: TEST_CORE / TEST_SWIPE / TEST_TAP_SELECT /
+  W5_POLISH / AUDIO all PASS; headless boot clean. Shots: build/vfx2_shot.png
+  + build/vfx2_shot_selected.png (looked at via image reader; pieces read as
+  shaded 3D tokens with drop shadows, colours preserved, stars/moon visible).

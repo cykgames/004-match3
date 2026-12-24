@@ -129,6 +129,21 @@ func _build_layer_visual(layer: Node2D, ldef: Dictionary) -> void:
 		moon.z_index = 0
 		moon.position = Vector2(vp.x * 0.74, vp.y * 0.16)
 		layer.add_child(moon)
+		# VFX pass 2: star field (one cached texture, one sprite) + a second
+		# tighter moon-glow core. Both static children of the parallax layer.
+		var stars := TextureRect.new()
+		stars.texture = _star_texture()
+		stars.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		stars.stretch_mode = TextureRect.STRETCH_SCALE
+		stars.size = vp + OVERSCAN * 2.0
+		stars.position = -OVERSCAN
+		stars.modulate = Color(1, 1, 1, 0.55)
+		stars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(stars)
+		var core := GlowFx.halo2d(Color(1.0, 0.92, 0.70, 0.16), 56.0)
+		core.z_index = 0
+		core.position = Vector2(vp.x * 0.74, vp.y * 0.16)
+		layer.add_child(core)
 	elif kind == "silhouette":
 		var poly := Polygon2D.new()
 		poly.color = ldef["color"]
@@ -152,6 +167,41 @@ func _build_layer_visual(layer: Node2D, ldef: Dictionary) -> void:
 		rect.size = Vector2(vp.x + OVERSCAN.x * 2.0, float(ldef.get("band_h", 60.0)))
 		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		layer.add_child(rect)
+		# VFX pass 2: soft fog band — one additive glow sprite stretched
+		# across the band so hard ColorRect edges read as drifting mist.
+		var fog := GlowFx.halo2d(Color(ldef["color"].r, ldef["color"].g,
+			ldef["color"].b, 0.10), 90.0)
+		fog.z_index = 0
+		fog.position = Vector2(vp.x * 0.5, float(ldef.get("band_y", 300.0)) + float(ldef.get("band_h", 60.0)) * 0.5)
+		fog.scale = Vector2(vp.x / 40.0, float(ldef.get("band_h", 60.0)) / 26.0)
+		layer.add_child(fog)
+
+## VFX pass 2: cached procedural star field (deterministic hash scatter,
+## generated once per process; reused by every gradient layer rebuild).
+static var _stars: Texture2D = null
+
+func _star_texture() -> Texture2D:
+	if _stars != null:
+		return _stars
+	var w := 108
+	var h := 192
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261224
+	for i in range(90):
+		var x := rng.randi_range(0, w - 1)
+		var y := rng.randi_range(0, int(h * 0.72))
+		var b := rng.randf_range(0.35, 1.0)
+		var big := rng.randf() < 0.12
+		img.set_pixel(x, y, Color(b, b, minf(1.0, b * 1.05), b))
+		if big:
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var nx := clampi(x + d.x, 0, w - 1)
+				var ny := clampi(y + d.y, 0, h - 1)
+				img.set_pixel(nx, ny, Color(b * 0.45, b * 0.45, b * 0.5, b * 0.45))
+	_stars = ImageTexture.create_from_image(img)
+	return _stars
 
 # ----------------------------------------------------------------- decor ---
 
@@ -307,6 +357,20 @@ func _apply_frame(def: Dictionary) -> void:
 	sb.corner_radius_top_right = r
 	sb.corner_radius_bottom_left = r
 	sb.corner_radius_bottom_right = r
+	# VFX pass 2: subtle shared-grain overlay on the frame (one cached
+	# texture, one child node created once) so the board reads as
+	# wood/stone, not flat paint. StyleBoxFlat stays for the w5 fingerprint.
+	var dt := GlowFx.detail_texture()
+	if dt != null and _board_frame.get_node_or_null("FrameGrain") == null:
+		var grain := TextureRect.new()
+		grain.name = "FrameGrain"
+		grain.texture = dt
+		grain.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		grain.stretch_mode = TextureRect.STRETCH_TILE
+		grain.set_anchors_preset(Control.PRESET_FULL_RECT)
+		grain.modulate = Color(1.0, 1.0, 1.0, 0.10)
+		grain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_board_frame.add_child(grain)
 	_board_frame.add_theme_stylebox_override("panel", sb)
 
 func _apply_ambient(def: Dictionary) -> void:

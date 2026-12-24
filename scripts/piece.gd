@@ -19,6 +19,8 @@ var used = false
 ## VFX pass: lazy single selection halo (created on first select, reused
 ## after; hidden on deselect so nothing lingers).
 var _sel_halo: Sprite2D = null
+## VFX pass 2: soft drop shadow under the piece (lazy, pooled per piece).
+var _drop_shadow: Sprite2D = null
 
 var index = -1:
     set(value):
@@ -42,8 +44,25 @@ func _ready():
     assert(_piece_res, "call init() before instantiate")
     assert(label_index, "missing child label_index")
     texture_rect.texture = _piece_res.sprite
-    
+    # VFX pass 2: shaded sprite variant when present (generated once by
+    # tools/gen_vfx2_pieces.py; flat original stays the fallback).
+    var shaded := _piece_res.sprite.resource_path.get_file().get_basename()
+    var vfx2_path := "res://assets/drawables/vfx2/%s.png" % shaded
+    if ResourceLoader.exists(vfx2_path):
+        texture_rect.texture = load(vfx2_path)
+    _ensure_drop_shadow()
     texture_rect.piece = self
+
+## VFX pass 2: lazy soft blob shadow so pieces read as 3D tokens sitting
+## in their cell. Created on first use (never during _ready churn), shared
+## shadow texture from the fx kit, z_index -2 keeps it under everything.
+func _ensure_drop_shadow() -> void:
+    if _drop_shadow != null and is_instance_valid(_drop_shadow):
+        return
+    _drop_shadow = GlowFx.blob_shadow_2d(26.0, 0.38)
+    _drop_shadow.z_index = -2
+    _drop_shadow.position = Vector2(0, 11.0)
+    add_child(_drop_shadow)
 
 func on_score(multiplier):
     var score = _piece_res.points * multiplier
@@ -68,5 +87,6 @@ func set_selected(on: bool) -> void:
             _sel_halo.z_index = -1
             add_child(_sel_halo)
         _sel_halo.visible = true
+        _ensure_drop_shadow()
     elif _sel_halo != null:
         _sel_halo.visible = false

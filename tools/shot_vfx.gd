@@ -35,9 +35,10 @@ func _process(_delta: float) -> void:
 			elif _frames > 900:
 				_shoot("intro-settle-timeout", "res://build/vfx_shot.png")
 		1:
-			# Selection halo visible: save a verification copy, then swap.
+			# Selection halo visible: save a verification copy (WITHOUT
+			# quitting — the pop shot below is the deliverable), then swap.
 			if _frames >= 12:
-				_shoot("selected", "res://build/vfx_shot_selected.png")
+				_shoot("selected", "res://build/vfx_shot_selected.png", false)
 				_drive_swap()
 				_phase = 2
 				_frames = 0
@@ -112,13 +113,15 @@ func _drive_swap() -> void:
 		chosen = pairs[_rng.randi_range(0, pairs.size() - 1)]
 	Events.swap_requested.emit(chosen[0], chosen[1])
 
-func _shoot(reason: String, out_path: String) -> void:
-	_phase = 3
+func _shoot(reason: String, out_path: String, quit_after := true) -> void:
+	if quit_after:
+		_phase = 3
 	var dir := ProjectSettings.globalize_path("res://build")
 	DirAccess.make_dir_recursive_absolute(dir)
 	var img := get_viewport().get_texture().get_image()
 	var out := ProjectSettings.globalize_path(out_path)
 	var err := img.save_png(out)
 	print("SHOT_VFX: reason=%s save_err=%s path=%s" % [reason, err, out])
-	print("SHOT_VFX DONE")
-	get_tree().quit(0)
+	if quit_after:
+		print("SHOT_VFX DONE")
+		get_tree().quit(0)
