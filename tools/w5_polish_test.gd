@@ -139,7 +139,7 @@ func _capture_fingerprint(applier) -> Dictionary:
 				"kind": str(c.get_meta("decor_kind", "")),
 				"aabb": _decor_global_aabb(c),
 			})
-	var bf = game.get_node_or_null("HBoxContainer/MarginContainer/GridBorder/BoardFrame")
+	var bf = game.get_node_or_null("HudLayer/HBoxContainer/MarginContainer/GridBorder/BoardFrame")
 	if bf != null:
 		var sb: StyleBox = bf.get_theme_stylebox("panel")
 		if sb != null:
@@ -166,14 +166,14 @@ func _capture_fingerprint(applier) -> Dictionary:
 			"color": amb_pm.color if amb_pm != null else Color.MAGENTA,
 			"has_texture": amb_gpu != null and amb_gpu.texture != null,
 		}
-	var top_panel = game.get_node_or_null("HBoxContainer/TopBar/TopBarPanel")
-	var bot_panel = game.get_node_or_null("HBoxContainer/BottomBar/BottomBarPanel")
+	var top_panel = game.get_node_or_null("HudLayer/HBoxContainer/TopBar/TopBarPanel")
+	var bot_panel = game.get_node_or_null("HudLayer/HBoxContainer/BottomBar/BottomBarPanel")
 	if top_panel != null and bot_panel != null:
 		var tsb: StyleBox = top_panel.get_theme_stylebox("panel")
 		var bsb: StyleBox = bot_panel.get_theme_stylebox("panel")
 		var tf := tsb as StyleBoxFlat
 		var bf2 := bsb as StyleBoxFlat
-		var prog = game.get_node_or_null("HBoxContainer/TopBar/HBoxContainer/MarginContainer/CurrentLevelProgress")
+		var prog = game.get_node_or_null("HudLayer/HBoxContainer/TopBar/HBoxContainer/MarginContainer/CurrentLevelProgress")
 		var pf := (prog.get_theme_stylebox("fill") as StyleBoxFlat) if prog != null else null
 		fp["ui"] = {
 			"top_border": tf.border_width_bottom if tf != null else -1,
@@ -296,8 +296,8 @@ func _test_theme_fingerprints(applier) -> void:
 		fps.append(_capture_fingerprint(applier))
 
 	# Per-theme structural sanity.
-	var top_bar = game.get_node_or_null("HBoxContainer/TopBar")
-	var bot_bar = game.get_node_or_null("HBoxContainer/BottomBar")
+	var top_bar = game.get_node_or_null("HudLayer/HBoxContainer/TopBar")
+	var bot_bar = game.get_node_or_null("HudLayer/HBoxContainer/BottomBar")
 	var vp_size := get_viewport().get_visible_rect().size
 	for i in THEME_COUNT:
 		var fp: Dictionary = fps[i]
@@ -443,8 +443,8 @@ func _test_fx_pool(fx) -> void:
 # --------------------------------------------------------- UI hierarchy ---
 
 func _test_ui_hierarchy():
-	var top_panel = game.get_node_or_null("HBoxContainer/TopBar/TopBarPanel")
-	var bot_panel = game.get_node_or_null("HBoxContainer/BottomBar/BottomBarPanel")
+	var top_panel = game.get_node_or_null("HudLayer/HBoxContainer/TopBar/TopBarPanel")
+	var bot_panel = game.get_node_or_null("HudLayer/HBoxContainer/BottomBar/BottomBarPanel")
 	_check("TopBarPanel exists", top_panel != null)
 	_check("BottomBarPanel exists", bot_panel != null)
 	if top_panel != null:
@@ -455,7 +455,7 @@ func _test_ui_hierarchy():
 		var bsb: StyleBox = bot_panel.get_theme_stylebox("panel")
 		var bf2 := bsb as StyleBoxFlat
 		_check("BottomBarPanel styled border", bf2 != null and bf2.border_width_top > 0)
-	var progress = game.get_node_or_null("HBoxContainer/TopBar/HBoxContainer/MarginContainer/CurrentLevelProgress")
+	var progress = game.get_node_or_null("HudLayer/HBoxContainer/TopBar/HBoxContainer/MarginContainer/CurrentLevelProgress")
 	if progress != null:
 		var fill: StyleBox = progress.get_theme_stylebox("fill")
 		var ff := fill as StyleBoxFlat
@@ -464,7 +464,7 @@ func _test_ui_hierarchy():
 		_check("progress bar custom rounded fill", false)
 	var feedback_script = load("res://scripts/button_feedback.gd")
 	for btn_name in ["Shuffle", "Restart", "Back"]:
-		var btn = game.get_node_or_null("HBoxContainer/BottomBar/MarginContainer/HBoxContainer/" + btn_name)
+		var btn = game.get_node_or_null("HudLayer/HBoxContainer/BottomBar/MarginContainer/HBoxContainer/" + btn_name)
 		var ok: bool = btn != null and feedback_script != null and btn.get_script() == feedback_script
 		_check("button %s has press-feedback script" % btn_name, ok)
 

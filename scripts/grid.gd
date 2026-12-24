@@ -355,12 +355,23 @@ func _spawn_match_fx(scored_pieces: Array, multiplier: int, combo: int) -> void:
             continue
         var col: Color = PIECE_FX_COLORS.get(int(p._piece_res.type), Color.WHITE)
         fx.spawn_burst(p.position, col, 1.0 + 0.25 * mini(combo, 4))
+        # VFX pass: soft additive halo pop under the particle burst (pooled,
+        # self-hiding; no nodes allocated here).
+        if fx.has_method("spawn_halos"):
+            fx.spawn_halos(p.position, col, 1.0 + 0.25 * mini(combo, 4))
         centroid += p.position
         count += 1
         pts += int(p._piece_res.points) * multiplier
     if count == 0:
         return
     centroid /= float(count)
+    # VFX pass: one-shot screen flash for big cascades / combo pops only
+    # (never on plain 3-matches or every swap). No-op in headless.
+    if combo >= 2 or count >= 5:
+        var vfx = get_node_or_null("/root/VisualFx")
+        if vfx != null and vfx.has_method("flash"):
+            var warm := Color(1.0, 0.62, 0.25)
+            vfx.flash(warm, 0.20 + 0.02 * mini(combo, 4), 5.0)
     # Floating label only for big matches (4+) or cascades (combo >= 2):
     # keeps the board readable and never lingers (0.35s rise+fade).
     if count >= 4:

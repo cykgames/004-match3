@@ -11,6 +11,7 @@ extends Node
 
 const ThemeDefsScript = preload("res://scripts/theme_defs.gd")
 const ParallaxLayerScript = preload("res://scripts/parallax_layer.gd")
+const GlowFx = preload("res://fx/glow_fx.gd")
 
 const THEME_INTERVAL := 3
 const VIEWPORT_SIZE := Vector2(216, 384)
@@ -35,10 +36,10 @@ func _ready() -> void:
 	_ambient = get_node_or_null("../AmbientFX")
 	if _ambient != null and not _ambient.is_in_group("ambient_fx"):
 		_ambient.add_to_group("ambient_fx")
-	_board_frame = get_node_or_null("../HBoxContainer/MarginContainer/GridBorder/BoardFrame")
-	_top_panel = get_node_or_null("../HBoxContainer/TopBar/TopBarPanel")
-	_bottom_panel = get_node_or_null("../HBoxContainer/BottomBar/BottomBarPanel")
-	_progress = get_node_or_null("../HBoxContainer/TopBar/HBoxContainer/MarginContainer/CurrentLevelProgress")
+	_board_frame = get_node_or_null("../HudLayer/HBoxContainer/MarginContainer/GridBorder/BoardFrame")
+	_top_panel = get_node_or_null("../HudLayer/HBoxContainer/TopBar/TopBarPanel")
+	_bottom_panel = get_node_or_null("../HudLayer/HBoxContainer/BottomBar/BottomBarPanel")
+	_progress = get_node_or_null("../HudLayer/HBoxContainer/TopBar/HBoxContainer/MarginContainer/CurrentLevelProgress")
 	if Events.has_signal("level_changed"):
 		Events.level_changed.connect(_on_level_changed)
 	# game.tscn is always a fresh game (level 1); game_ui.gd also emits
@@ -121,6 +122,13 @@ func _build_layer_visual(layer: Node2D, ldef: Dictionary) -> void:
 		tr.position = -OVERSCAN
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		layer.add_child(tr)
+		# VFX pass: soft moonlight haze (one additive sprite). z_index 0 +
+		# tree order keeps it above the gradient but BEHIND the silhouette
+		# layers and the board; it drifts with the parallax layer.
+		var moon := GlowFx.halo2d(Color(1.0, 0.87, 0.60, 0.10), 130.0)
+		moon.z_index = 0
+		moon.position = Vector2(vp.x * 0.74, vp.y * 0.16)
+		layer.add_child(moon)
 	elif kind == "silhouette":
 		var poly := Polygon2D.new()
 		poly.color = ldef["color"]
@@ -308,12 +316,19 @@ func _apply_ambient(def: Dictionary) -> void:
 	var vp := _viewport_size()
 	_ambient.name = str(a["name"])
 	_ambient.position = Vector2(vp.x * 0.5, vp.y * 0.55)
-	# 2D particles render via `texture`; give the emitter a shared
-	# procedural soft dot so the ambient FX is actually visible.
+	# VFX pass: ambient motes render as soft additive glow (shared kit
+	# texture + one shared ADD material); scale is texture-width aware so
+	# motes stay ~8-20px whatever the source texture is.
 	if _ambient.texture == null:
 		if _particle_tex == null:
-			_particle_tex = _dot_texture(8)
+			_particle_tex = GlowFx.glow_texture()
+			if _particle_tex == null:
+				_particle_tex = _dot_texture(8)
 		_ambient.texture = _particle_tex
+	if _ambient.material == null:
+		var am := CanvasItemMaterial.new()
+		am.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		_ambient.material = am
 	# amount/lifetime are emitter (GPUParticles2D) properties, not material.
 	_ambient.amount = int(a["amount"])
 	_ambient.lifetime = float(a["lifetime"])
@@ -327,8 +342,9 @@ func _apply_ambient(def: Dictionary) -> void:
 	pm.initial_velocity_min = float(a["velocity"]) * 0.4
 	pm.initial_velocity_max = float(a["velocity"])
 	pm.color = a["color"]
-	pm.scale_min = 1.0
-	pm.scale_max = 2.0
+	var tex_w := maxf(1.0, float(_particle_tex.get_width()))
+	pm.scale_min = 8.0 / tex_w
+	pm.scale_max = 20.0 / tex_w
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = Vector3(vp.x * 0.45, vp.y * 0.45, 0.0)
 

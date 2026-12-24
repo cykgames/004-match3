@@ -3,7 +3,7 @@ extends Control
 ## Handle the UI for the game scene. Not cover the pieces (see grid.gd).
 
 @onready var grid = $CanvasGroup/Grid
-@onready var grid_border = $HBoxContainer/MarginContainer/GridBorder
+@onready var grid_border = $HudLayer/HBoxContainer/MarginContainer/GridBorder
 
 func _ready():
     if not grid.is_node_ready():

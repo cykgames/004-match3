@@ -53,10 +53,10 @@ script = ExtResource("1_tn0mm")
 
 [node name="ScoreManager" type="Node2D" parent="." node_paths=PackedStringArray("progress", "level", "button", "score")]
 script = ExtResource("2_btnxs")
-progress = NodePath("../HBoxContainer/TopBar/HBoxContainer/MarginContainer/CurrentLevelProgress")
-level = NodePath("../HBoxContainer/TopBar/HBoxContainer/HBoxContainer/Level")
-button = NodePath("../HBoxContainer/BottomBar/MarginContainer/HBoxContainer/Shuffle")
-score = NodePath("../HBoxContainer/TopBar/HBoxContainer/HBoxContainer/Score")
+progress = NodePath("../HudLayer/HBoxContainer/TopBar/HBoxContainer/MarginContainer/CurrentLevelProgress")
+level = NodePath("../HudLayer/HBoxContainer/TopBar/HBoxContainer/HBoxContainer/Level")
+button = NodePath("../HudLayer/HBoxContainer/BottomBar/MarginContainer/HBoxContainer/Shuffle")
+score = NodePath("../HudLayer/HBoxContainer/TopBar/HBoxContainer/HBoxContainer/Score")
 
 [node name="Background" type="ColorRect" parent="."]
 layout_mode = 1
@@ -88,7 +88,11 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.0941176, 0.121569, 0.152941, 1)
 
-[node name="HBoxContainer" type="VBoxContainer" parent="."]
+[node name="HudLayer" type="CanvasLayer" parent="."]
+layer = 2
+
+[node name="HBoxContainer" type="VBoxContainer" parent="HudLayer"]
+mouse_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -96,14 +100,14 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="TopBar" type="ColorRect" parent="HBoxContainer"]
+[node name="TopBar" type="ColorRect" parent="HudLayer/HBoxContainer"]
 z_index = 1
 custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
 mouse_filter = 2
 color = Color(0.129412, 0.180392, 0.215686, 1)
 
-[node name="TopBarPanel" type="Panel" parent="HBoxContainer/TopBar"]
+[node name="TopBarPanel" type="Panel" parent="HudLayer/HBoxContainer/TopBar"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -112,7 +116,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="HBoxContainer" type="VBoxContainer" parent="HBoxContainer/TopBar"]
+[node name="HBoxContainer" type="VBoxContainer" parent="HudLayer/HBoxContainer/TopBar"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -121,12 +125,12 @@ grow_horizontal = 2
 grow_vertical = 2
 alignment = 1
 
-[node name="HBoxContainer" type="MarginContainer" parent="HBoxContainer/TopBar/HBoxContainer"]
+[node name="HBoxContainer" type="MarginContainer" parent="HudLayer/HBoxContainer/TopBar/HBoxContainer"]
 layout_mode = 2
 theme_override_constants/margin_left = 20
 theme_override_constants/margin_right = 20
 
-[node name="Score" type="Label" parent="HBoxContainer/TopBar/HBoxContainer/HBoxContainer"]
+[node name="Score" type="Label" parent="HudLayer/HBoxContainer/TopBar/HBoxContainer/HBoxContainer"]
 layout_mode = 2
 size_flags_horizontal = 0
 size_flags_vertical = 1
@@ -139,7 +143,7 @@ vertical_alignment = 2
 justification_flags = 0
 script = ExtResource("4_0ssm6")
 
-[node name="Level" type="Label" parent="HBoxContainer/TopBar/HBoxContainer/HBoxContainer"]
+[node name="Level" type="Label" parent="HudLayer/HBoxContainer/TopBar/HBoxContainer/HBoxContainer"]
 z_index = 1
 custom_minimum_size = Vector2(26, 26)
 layout_mode = 2
@@ -152,15 +156,15 @@ horizontal_alignment = 1
 vertical_alignment = 2
 script = ExtResource("6_m5hg8")
 
-[node name="MarginContainer" type="MarginContainer" parent="HBoxContainer/TopBar/HBoxContainer"]
+[node name="MarginContainer" type="MarginContainer" parent="HudLayer/HBoxContainer/TopBar/HBoxContainer"]
 layout_mode = 2
 theme_override_constants/margin_left = 20
 theme_override_constants/margin_right = 20
 
-[node name="Control" type="Control" parent="HBoxContainer/TopBar/HBoxContainer/MarginContainer"]
+[node name="Control" type="Control" parent="HudLayer/HBoxContainer/TopBar/HBoxContainer/MarginContainer"]
 layout_mode = 2
 
-[node name="CurrentLevelProgress" type="ProgressBar" parent="HBoxContainer/TopBar/HBoxContainer/MarginContainer"]
+[node name="CurrentLevelProgress" type="ProgressBar" parent="HudLayer/HBoxContainer/TopBar/HBoxContainer/MarginContainer"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("3_dsy0w")
@@ -169,7 +173,7 @@ theme_override_styles/fill = SubResource("StyleBoxFlat_prog_fill")
 value = 50.0
 script = ExtResource("7_jogc1")
 
-[node name="MarginContainer" type="MarginContainer" parent="HBoxContainer"]
+[node name="MarginContainer" type="MarginContainer" parent="HudLayer/HBoxContainer"]
 z_index = 2
 custom_minimum_size = Vector2(0, 100)
 layout_mode = 2
@@ -178,7 +182,7 @@ mouse_filter = 2
 theme_override_constants/margin_left = 4
 theme_override_constants/margin_right = 4
 
-[node name="GridBorder" type="NinePatchRect" parent="HBoxContainer/MarginContainer"]
+[node name="GridBorder" type="NinePatchRect" parent="HudLayer/HBoxContainer/MarginContainer"]
 layout_mode = 2
 texture = ExtResource("9_2i22a")
 patch_margin_left = 8
@@ -186,7 +190,7 @@ patch_margin_top = 8
 patch_margin_right = 8
 patch_margin_bottom = 8
 
-[node name="BoardFrame" type="Panel" parent="HBoxContainer/MarginContainer/GridBorder"]
+[node name="BoardFrame" type="Panel" parent="HudLayer/HBoxContainer/MarginContainer/GridBorder"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -199,13 +203,13 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="BottomBar" type="ColorRect" parent="HBoxContainer"]
+[node name="BottomBar" type="ColorRect" parent="HudLayer/HBoxContainer"]
 custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
 mouse_filter = 2
 color = Color(0.129412, 0.180392, 0.215686, 1)
 
-[node name="BottomBarPanel" type="Panel" parent="HBoxContainer/BottomBar"]
+[node name="BottomBarPanel" type="Panel" parent="HudLayer/HBoxContainer/BottomBar"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -214,7 +218,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="MarginContainer" type="MarginContainer" parent="HBoxContainer/BottomBar"]
+[node name="MarginContainer" type="MarginContainer" parent="HudLayer/HBoxContainer/BottomBar"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -226,32 +230,32 @@ theme_override_constants/margin_top = 10
 theme_override_constants/margin_right = 10
 theme_override_constants/margin_bottom = 10
 
-[node name="HBoxContainer" type="HBoxContainer" parent="HBoxContainer/BottomBar/MarginContainer"]
+[node name="HBoxContainer" type="HBoxContainer" parent="HudLayer/HBoxContainer/BottomBar/MarginContainer"]
 layout_mode = 2
 alignment = 1
 
-[node name="Shuffle" type="Button" parent="HBoxContainer/BottomBar/MarginContainer/HBoxContainer"]
+[node name="Shuffle" type="Button" parent="HudLayer/HBoxContainer/BottomBar/MarginContainer/HBoxContainer"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("3_dsy0w")
 text = "Shuffle"
 script = ExtResource("21_bf")
 
-[node name="Restart" type="Button" parent="HBoxContainer/BottomBar/MarginContainer/HBoxContainer"]
+[node name="Restart" type="Button" parent="HudLayer/HBoxContainer/BottomBar/MarginContainer/HBoxContainer"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("3_dsy0w")
 text = "Restart"
 script = ExtResource("21_bf")
 
-[node name="Back" type="Button" parent="HBoxContainer/BottomBar/MarginContainer/HBoxContainer"]
+[node name="Back" type="Button" parent="HudLayer/HBoxContainer/BottomBar/MarginContainer/HBoxContainer"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("3_dsy0w")
 text = "Menu"
 script = ExtResource("21_bf")
 
-[node name="Debug_actions" type="VBoxContainer" parent="."]
+[node name="Debug_actions" type="VBoxContainer" parent="HudLayer"]
 visible = false
 clip_contents = true
 custom_minimum_size = Vector2(500, 0)
@@ -284,7 +288,7 @@ script = ExtResource("20_fx")
 [node name="ThemeApplier" type="Node" parent="."]
 script = ExtResource("19_tha")
 
-[connection signal="value_changed" from="HBoxContainer/TopBar/HBoxContainer/MarginContainer/CurrentLevelProgress" to="HBoxContainer/TopBar/HBoxContainer/MarginContainer/CurrentLevelProgress" method="_on_value_changed"]
-[connection signal="pressed" from="HBoxContainer/BottomBar/MarginContainer/HBoxContainer/Shuffle" to="ScoreManager" method="_on_btn_shuffle_pressed"]
-[connection signal="pressed" from="HBoxContainer/BottomBar/MarginContainer/HBoxContainer/Restart" to="." method="_on_btn_restart_pressed"]
-[connection signal="pressed" from="HBoxContainer/BottomBar/MarginContainer/HBoxContainer/Back" to="." method="_on_btn_back_pressed"]
+[connection signal="value_changed" from="HudLayer/HBoxContainer/TopBar/HBoxContainer/MarginContainer/CurrentLevelProgress" to="HudLayer/HBoxContainer/TopBar/HBoxContainer/MarginContainer/CurrentLevelProgress" method="_on_value_changed"]
+[connection signal="pressed" from="HudLayer/HBoxContainer/BottomBar/MarginContainer/HBoxContainer/Shuffle" to="ScoreManager" method="_on_btn_shuffle_pressed"]
+[connection signal="pressed" from="HudLayer/HBoxContainer/BottomBar/MarginContainer/HBoxContainer/Restart" to="." method="_on_btn_restart_pressed"]
+[connection signal="pressed" from="HudLayer/HBoxContainer/BottomBar/MarginContainer/HBoxContainer/Back" to="." method="_on_btn_back_pressed"]

@@ -3,6 +3,8 @@ class_name Piece
 
 ## Represents a piece. Mostly handle data, only.
 
+const GlowFx = preload("res://fx/glow_fx.gd")
+
 @export var _piece_res: PieceRes
 @onready var label_index = $Debug_index
 @onready var texture_rect = $TextureRect
@@ -14,6 +16,9 @@ var _interactable: bool = true
 var _grid_size_x: int
 var next_index = -1
 var used = false
+## VFX pass: lazy single selection halo (created on first select, reused
+## after; hidden on deselect so nothing lingers).
+var _sel_halo: Sprite2D = null
 
 var index = -1:
     set(value):
@@ -55,3 +60,13 @@ func set_selected(on: bool) -> void:
     var tw := create_tween().set_parallel(true)
     tw.tween_property(texture_rect, "scale", target_scale, 0.08)
     tw.tween_property(texture_rect, "modulate", target_mod, 0.08)
+    # VFX pass: soft warm halo behind the sprite (rim glow). Lazy-created
+    # once per piece; z_index -1 keeps it under the piece texture.
+    if on:
+        if _sel_halo == null or not is_instance_valid(_sel_halo):
+            _sel_halo = GlowFx.halo2d(Color(1.0, 0.78, 0.42, 0.5), 46.0)
+            _sel_halo.z_index = -1
+            add_child(_sel_halo)
+        _sel_halo.visible = true
+    elif _sel_halo != null:
+        _sel_halo.visible = false

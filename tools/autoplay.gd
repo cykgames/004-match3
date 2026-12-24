@@ -57,7 +57,7 @@ func _process(delta):
 func _exercise_buttons() -> void:
 	var game = main.ui_game
 	if is_instance_valid(game):
-		var restart_btn = game.get_node_or_null("HBoxContainer/BottomBar/MarginContainer/HBoxContainer/Restart")
+		var restart_btn = game.get_node_or_null("HudLayer/HBoxContainer/BottomBar/MarginContainer/HBoxContainer/Restart")
 		if restart_btn != null:
 			restart_btn.pressed.emit()
 			_restarts += 1
@@ -67,7 +67,7 @@ func _exercise_buttons() -> void:
 	# Restart replaced the game scene: re-fetch before pressing Menu.
 	game = main.ui_game
 	if is_instance_valid(game):
-		var back_btn = game.get_node_or_null("HBoxContainer/BottomBar/MarginContainer/HBoxContainer/Back")
+		var back_btn = game.get_node_or_null("HudLayer/HBoxContainer/BottomBar/MarginContainer/HBoxContainer/Back")
 		if back_btn != null:
 			back_btn.pressed.emit()
 			_back_to_menu += 1
@@ -133,7 +133,7 @@ func _finish() -> void:
 	var ui_score = -1
 	var game = main.ui_game
 	if is_instance_valid(game):
-		var label = game.get_node_or_null("HBoxContainer/TopBar/HBoxContainer/HBoxContainer/Score")
+		var label = game.get_node_or_null("HudLayer/HBoxContainer/TopBar/HBoxContainer/HBoxContainer/Score")
 		if label != null:
 			ui_score = int(label.text)
 	var ok = _elapsed >= 60.0 and _total_score > 0 and _swaps > 0

@@ -20,6 +20,7 @@ config/icon="res://icon.png"
 
 Events="*res://scripts/globals/events.gd"
 Music="*res://scripts/globals/music.gd"
+VisualFx="*res://fx/VisualFx.gd"
 
 [display]
 
