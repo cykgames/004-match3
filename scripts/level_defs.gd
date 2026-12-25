@@ -157,22 +157,35 @@ static func _generated_level(n: int) -> Dictionary:
 		k = 5
 	var pool: Array = (ch["pool"] as Array).slice(0, k)
 	# Moves: chapter base, chapter-end boss +4, breather -2, jitter +-1.
+	# Ch11+ (cross-review V1): breather moves to idx%10==7 (17/27/37/47)
+	# so it never lands on a special-goal transition (15/20/25/35/40),
+	# and the back half of the chapter gets +1 move so the curve does
+	# not bottom out before the boss. idx 7 stays a normal level (it is
+	# inside the k-1 ease-in window; a breather there would double-ease).
 	var moves := 20 + mini(6, chapter - 1)
 	if idx == CHAPTER_SIZE:
 		moves += 4
+	elif chapter >= 11:
+		if idx % 10 == 7 and idx > 10:
+			moves -= 2
 	elif idx % 10 == 0:
 		moves -= 2
+	if chapter >= 11 and idx > 25:
+		moves += 1
 	moves += rng.randi_range(-1, 1)
 	moves = clampi(moves, 18, 32)
 	var stars := _targets(moves, k, chapter)
 	# Chapters 13-16 are score-free: stars come from a nominal score so
-	# the special goals carry the level (variations.md G7).
+	# the special goals carry the level (variations.md G7). Cross-review
+	# C1: 0.5/0.85 made 3-star near-automatic (nominal is already
+	# ~1.0-1.06x greedy P40); 0.65/1.10 puts 3-star at ~1.13x P40 --
+	# a real stretch but still reachable.
 	var target := int(stars[0])
 	if chapter >= 13:
 		var coeff := 0.85 + 0.03 * float(chapter - 1)
 		var nominal := int(round(float(moves) * float(_RATE[k]) * coeff / 10.0)) * 10
-		stars = [0, int(round(float(nominal) * 0.5 / 10.0)) * 10,
-			int(round(float(nominal) * 0.85 / 10.0)) * 10]
+		stars = [0, int(round(float(nominal) * 0.65 / 10.0)) * 10,
+			int(round(float(nominal) * 1.10 / 10.0)) * 10]
 		target = 0
 	# Collect goals: count grows with chapter; types seeded from pool.
 	var n_goals := _goal_count(chapter, idx)
@@ -206,9 +219,19 @@ static func _generated_level(n: int) -> Dictionary:
 static func _special_kind(chapter: int, idx: int) -> String:
 	match chapter:
 		11:
-			return "bingo" if idx >= 20 else ""
-		12:
+			# Cross-review G1: staircase cascade -> smith -> bingo so the
+			# hardest special goal (bingo) is introduced last, not first.
+			if idx >= 40:
+				return "bingo"
+			if idx >= 30:
+				return "smith"
 			return "cascade" if idx >= 15 else ""
+		12:
+			# Cross-review G2: ch12 becomes the specials chapter --
+			# smith main, combo secondary (cascade moved to ch11).
+			if idx >= 35:
+				return "combo"
+			return "smith" if idx >= 15 else ""
 		13:
 			if idx >= 35:
 				return "chain"

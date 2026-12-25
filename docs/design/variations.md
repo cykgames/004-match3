@@ -421,3 +421,15 @@ All hooks are small and additive; nothing changes existing scoring/specials.
    assert pass rate within +-15% of the calibration table.
 4. Restore `tools/match3_mc_sim.py` (missing) and regenerate `r_k`, `q_k`,
    `c_k`, `p_k`, `B_k` instead of relying on the EST columns.
+
+## 2026-12-25 multi-model cross-review (radllm / radllm-code / alibaba ds flash)
+
+Wave 1: 6 workers (goals / variations / art / FX / audio / curve). Wave 2: 3 cross-reviewers adjudicated. Adopted into level_defs.gd (ch11-16 only, ch1-10 golden-digest frozen):
+- V1: ch11+ breather moved idx%10==0 -> idx%10==7 (17/27/37/47, idx 7 excluded: ease-in window); back half (idx>25) +1 move; boss 31+-1.
+- G1: ch11 staircase cascade(15-29) -> smith(30-39) -> bingo(40+); bingo (hardest special goal) no longer introduced first.
+- G2: ch12 smith-main(15-34) / combo-secondary(35+); cascade identity moved to ch11.
+- C1: ch13-16 score-free star multipliers 0.5/0.85 -> 0.65/1.10 of nominal (3-star was ~0.85-0.91x greedy P40 = near-automatic; now ~1.13x P40).
+- Safety: test_levels golden digest of levels 1..500 (sha256) added; freeze previously enforced by gating only.
+
+Rejected: C2 ch16 chain restructure (2/3 reviewers; count=4 is the shared 0.75xP50 calibration, no sim evidence); S1 cascade pitch ladder + S2 invalid whoosh (already implemented: runtime pitch ladder grid.gd play_sfx(chain, 1.0+0.08*min(combo,6)), v_invalid SFX wired); weighted-random goal mixing (breaks deterministic teaching order); seed/rng-order changes (reshuffles 501-800 calibration); per-chapter hue overrides (doubles PNG count); removing black-hole (ch16 identity); bloom/custom fragment shaders (gl_compatibility perf); looping music (APK size + battery); slow-motion time_scale (cascade timer risk).
+Deferred (adopted, not yet implemented): A1 marble(15) silhouette redraw (weakest piece, in 4/6 ch11-16 pools); A2 hue fixes sun(21)/clock(14) + cat(11)/donut(18); FX1 5+ match color pulse + shake; FX2 rainbow+rainbow cross beams.

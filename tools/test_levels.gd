@@ -7,6 +7,10 @@ extends Node
 
 const GamePrefab = preload("res://scenes/game.tscn")
 
+## Golden digest of levels 1..500 (chapters 1-10, frozen). Computed from
+## the 500-level build; any drift in a frozen chapter fails this check.
+const FROZEN_DIGEST := "5669f2dadad29d5e7f25ef6572595537fc4ed6ab1288f8955fa123801a77a281"
+
 var _passed := 0
 var _failed := 0
 
@@ -65,6 +69,14 @@ func _run_all() -> void:
 	# 2. Determinism + clamps.
 	_check("get_level deterministic",
 		str(LevelDefs.get_level(250)) == str(LevelDefs.get_level(250)))
+	# 2b. Frozen chapters 1-10: byte-identical golden digest. The freeze
+	#     is enforced by chapter-gating in level_defs.gd; this catches
+	#     accidental drift that the structural checks above would miss.
+	var digest_lines: PackedStringArray = []
+	for n in range(1, 501):
+		digest_lines.append(str(LevelDefs.get_level(n)))
+	_check("chapters 1-10 frozen (golden digest 1..500)",
+		"\n".join(digest_lines).sha256_text() == FROZEN_DIGEST)
 	_check("level 0 clamps to level 1",
 		LevelDefs.get_level(0)["target_score"] == LevelDefs.get_level(1)["target_score"])
 	_check("level 999 clamps to level 800",
@@ -115,7 +127,10 @@ func _run_all() -> void:
 		str(target2) in LevelDefs.goal_text(d2) and "Ghost" in LevelDefs.goal_text(d2))
 
 	# 4b. Special goals (ch11-16): schedule + judgement per kind.
-	var sched := {520: "bingo", 565: "cascade", 615: "smith", 635: "chain",
+	#     Cross-review G1/G2: ch11 staircase cascade->smith->bingo,
+	#     ch12 smith-main/combo-secondary.
+	var sched := {520: "cascade", 530: "smith", 540: "bingo",
+		565: "smith", 585: "combo", 615: "smith", 635: "chain",
 		665: "burst", 685: "combo", 750: "bingo"}
 	for lvl in sched:
 		var dl := LevelDefs.get_level(int(lvl))
@@ -142,6 +157,36 @@ func _run_all() -> void:
 		int(d700["target_score"]) == 0 and int(d700["stars"][0]) == 0)
 	_check("goal_text omits score when target 0",
 		not ("Score" in LevelDefs.goal_text(d700)))
+	# 4c. Cross-review C1: ch13-16 star thresholds 0.65/1.10 of nominal
+	#     -> stars[2]/stars[1] ~= 1.69 (rounding tolerance +-10).
+	var star_ok := true
+	for lvl in [650, 660, 700, 750, 780, 800]:
+		var ds := LevelDefs.get_level(lvl)
+		var s1 := int(ds["stars"][1])
+		var s2 := int(ds["stars"][2])
+		star_ok = star_ok and s1 > 0 and s2 > s1 \
+			and absi(s2 * 65 - s1 * 110) <= 1000
+	_check("ch13-16 star ratio ~0.65/1.10 of nominal", star_ok)
+	# 4d. Cross-review V1: ch11+ breather at idx%10==7 (17/27/37/47),
+	#     back half +1 move, boss 31+-1.
+	_check("V1: ch11 boss (550) moves >= 30",
+		int(LevelDefs.get_level(550)["moves"]) >= 30)
+	_check("V1: ch11 breather (517) moves <= 25",
+		int(LevelDefs.get_level(517)["moves"]) <= 25)
+	_check("V1: ch11 pre-breather (516) moves >= 25",
+		int(LevelDefs.get_level(516)["moves"]) >= 25)
+	_check("V1: ch11 breather (527) moves <= 26",
+		int(LevelDefs.get_level(527)["moves"]) <= 26)
+	_check("V1: ch11 pre-breather (526) moves >= 26",
+		int(LevelDefs.get_level(526)["moves"]) >= 26)
+	# 4e. ch16 chain block (idx 10-24) stays a valid special goal after
+	#     the V1 move shift (count 3..5 at k=5).
+	var chain_ok := true
+	for lvl in range(760, 775):
+		var sg16: Dictionary = LevelDefs.get_level(lvl).get("special_goal", {})
+		chain_ok = chain_ok and str(sg16.get("kind", "")) == "chain" \
+			and int(sg16.get("count", 0)) >= 3 and int(sg16.get("count", 0)) <= 5
+	_check("ch16 chain block counts 3..5", chain_ok)
 
 	# 5. Integration: sampled levels load with their move budget,
 	#    difficulty and spawn pool; ScoreManager mirrors the HUD.
