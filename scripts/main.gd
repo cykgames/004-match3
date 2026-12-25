@@ -21,6 +21,7 @@ var _best_score := 0
 const PROGRESS_FILE := "user://spooky_swap_progress.cfg"
 var _unlocked_level := 1
 var _stars: Dictionary = {}
+var _current_chapter := 1
 
 func _ready():
     # Desktop convenience only; on phones the window IS the screen.
@@ -44,6 +45,7 @@ func _ready():
     _fit_ui(ui_menu)
     _best_score = _load_best_score()
     _load_progress()
+    _current_chapter = LevelDefs.chapter_of(_unlocked_level)
     _refresh_best_label()
     _build_level_select()
 
@@ -69,7 +71,7 @@ func _on_btn_new_game_pressed():
 ## Events.current_level before instantiating so grid + ScoreManager
 ## load the right LevelDefs definition.
 func start_level(level: int) -> void:
-    Events.current_level = maxi(1, level)
+    Events.current_level = clampi(level, 1, LevelDefs.LEVEL_COUNT)
     _clear_ui_game()
     _clear_ui_game_over()
     _clear_ui_level_result()
@@ -84,6 +86,7 @@ func on_level_cleared(level: int, stars: int, score: int) -> void:
     if stars > int(_stars.get(level, 0)):
         _stars[level] = stars
     _save_progress()
+    _current_chapter = LevelDefs.chapter_of(_unlocked_level)
     _build_level_select()
     _show_level_result(true, level, stars, int(score))
 
@@ -176,15 +179,33 @@ func _go_back():
     else:
         get_tree().quit()
 
-## Level-select buttons (1..LevelDefs.LEVEL_COUNT) on the title screen;
-## locked levels are disabled. Rebuilt whenever progress changes.
+## Level-select buttons for the current chapter (50 levels) on the
+## title screen; locked levels are disabled. Only the current chapter
+## is built, so the menu stays light with 500 levels. Rebuilt whenever
+## progress or the chapter changes.
 func _build_level_select() -> void:
     var container := get_node_or_null("MainMenuUI/Background/MarginContainer/HBoxContainer/LevelSelect") as GridContainer
     if container == null:
         return
+    _current_chapter = clampi(_current_chapter, 1, LevelDefs.CHAPTER_COUNT)
+    var rng_range: Array = LevelDefs.chapter_range(_current_chapter)
+    var lbl := get_node_or_null("MainMenuUI/Background/MarginContainer/HBoxContainer/ChapterLabel") as Label
+    if lbl != null:
+        lbl.text = "Chapter %d: %s (%d-%d)" % [_current_chapter,
+            LevelDefs.chapter_name(rng_range[0]), rng_range[0], rng_range[1]]
+    var prev_btn := get_node_or_null("MainMenuUI/Background/MarginContainer/HBoxContainer/PrevChapter") as Button
+    if prev_btn != null:
+        prev_btn.disabled = _current_chapter <= 1
+    var next_btn := get_node_or_null("MainMenuUI/Background/MarginContainer/HBoxContainer/NextChapter") as Button
+    if next_btn != null:
+        next_btn.disabled = _current_chapter >= LevelDefs.CHAPTER_COUNT
+    var cont := get_node_or_null("MainMenuUI/Background/MarginContainer/HBoxContainer/Continue") as Button
+    if cont != null:
+        cont.disabled = _unlocked_level <= 1
+        cont.text = "Continue · Lv %d" % mini(_unlocked_level, LevelDefs.LEVEL_COUNT)
     for c in container.get_children():
         c.queue_free()
-    for i in range(1, LevelDefs.LEVEL_COUNT + 1):
+    for i in range(int(rng_range[0]), int(rng_range[1]) + 1):
         var b := Button.new()
         b.custom_minimum_size = Vector2(0, 26)
         b.text = "%d%s" % [i, " ★" if int(_stars.get(i, 0)) > 0 else ""]
@@ -192,6 +213,17 @@ func _build_level_select() -> void:
         var lvl := i
         b.pressed.connect(func(): start_level(lvl))
         container.add_child(b)
+
+func _on_btn_continue_pressed() -> void:
+    start_level(mini(_unlocked_level, LevelDefs.LEVEL_COUNT))
+
+func _on_prev_chapter_pressed() -> void:
+    _current_chapter = maxi(1, _current_chapter - 1)
+    _build_level_select()
+
+func _on_next_chapter_pressed() -> void:
+    _current_chapter = mini(LevelDefs.CHAPTER_COUNT, _current_chapter + 1)
+    _build_level_select()
 
 func _load_progress() -> void:
     var cfg := ConfigFile.new()

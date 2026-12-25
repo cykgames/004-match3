@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="PieceRes" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://resources/scripts/piece_res.gd" id="1_toad"]
+[ext_resource type="Texture2D" path="res://assets/drawables/toad.png" id="2_toad"]
+
+[resource]
+script = ExtResource("1_toad")
+sprite = ExtResource("2_toad")
+points = 1
+type = 8
+matches = Array[int]([8])

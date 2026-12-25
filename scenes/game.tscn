@@ -1,4 +1,4 @@
-[gd_scene load_steps=23 format=3 uid="uid://b6do74c8c254k"]
+[gd_scene load_steps=28 format=3 uid="uid://b6do74c8c254k"]
 
 [ext_resource type="Script" path="res://scripts/game_ui.gd" id="1_tn0mm"]
 [ext_resource type="Script" path="res://scripts/score_manager.gd" id="2_btnxs"]
@@ -15,6 +15,11 @@
 [ext_resource type="Resource" uid="uid://k2jrlbrg028i" path="res://resources/ghost.tres" id="15_y0xqt"]
 [ext_resource type="Resource" uid="uid://c7ovlhbwxqf7g" path="res://resources/hat.tres" id="16_dqxrt"]
 [ext_resource type="Resource" uid="uid://pcg0e03y3xgx" path="res://resources/pumpkin.tres" id="17_uvfgo"]
+[ext_resource type="Resource" uid="uid://bef4ypawcsher" path="res://resources/spider_web.tres" id="22_web"]
+[ext_resource type="Resource" path="res://resources/skull.tres" id="23_skull"]
+[ext_resource type="Resource" path="res://resources/toad.tres" id="24_toad"]
+[ext_resource type="Resource" path="res://resources/candy.tres" id="25_candy"]
+[ext_resource type="Resource" path="res://resources/lightning.tres" id="26_bolt"]
 [ext_resource type="Script" path="res://scripts/piece_group_tweener.gd" id="18_nc1eg"]
 [ext_resource type="Script" path="res://scripts/theme_applier.gd" id="19_tha"]
 [ext_resource type="Script" path="res://scripts/fx_pool.gd" id="20_fx"]
@@ -190,7 +195,7 @@ value = 50.0
 script = ExtResource("7_jogc1")
 
 [node name="GoalBar" type="ColorRect" parent="HudLayer/HBoxContainer"]
-custom_minimum_size = Vector2(0, 28)
+custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 mouse_filter = 2
 color = Color(0.16, 0.10, 0.24, 1)
@@ -204,9 +209,10 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 theme_override_colors/font_color = Color(1, 0.9, 0.4, 1)
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 11
 text = "Goal: Score 300"
 horizontal_alignment = 1
+autowrap_mode = 2
 vertical_alignment = 1
 
 [node name="MarginContainer" type="MarginContainer" parent="HudLayer/HBoxContainer"]
@@ -310,9 +316,9 @@ script = ExtResource("11_rwufq")
 [node name="CanvasGroup" type="CanvasGroup" parent="."]
 
 [node name="Grid" type="Node2D" parent="CanvasGroup"]
-position = Vector2(28, 61)
+position = Vector2(28, 71)
 script = ExtResource("12_yw37i")
-pieces_resources = Array[Resource("res://resources/scripts/piece_res.gd")]([ExtResource("13_rpufc"), ExtResource("14_bk1va"), ExtResource("15_y0xqt"), ExtResource("16_dqxrt"), ExtResource("17_uvfgo")])
+pieces_resources = Array[Resource("res://resources/scripts/piece_res.gd")]([ExtResource("13_rpufc"), ExtResource("14_bk1va"), ExtResource("15_y0xqt"), ExtResource("16_dqxrt"), ExtResource("17_uvfgo"), ExtResource("22_web"), ExtResource("23_skull"), ExtResource("24_toad"), ExtResource("25_candy"), ExtResource("26_bolt")])
 multipliers = Array[int]([1, 2, 5, 5])
 
 [node name="PieceGroupTweener" type="Node2D" parent="CanvasGroup/Grid"]

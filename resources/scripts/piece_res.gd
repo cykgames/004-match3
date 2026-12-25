@@ -9,6 +9,10 @@ enum PieceType {
     HAT,
     PUMPKIN,
     SPIDE_WEB,
+    SKULL,
+    TOAD,
+    CANDY,
+    LIGHTNING,
 }
 
 @export var sprite: Texture2D

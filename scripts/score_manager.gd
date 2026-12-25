@@ -22,7 +22,8 @@ var _collected: Dictionary = {}
 var _moves_left: int = 0
 var _level_active: bool = false
 
-const _TYPE_NAMES := {1: "Bat", 2: "Candle", 3: "Ghost", 4: "Hat", 5: "Pumpkin"}
+const _TYPE_NAMES := {1: "Bat", 2: "Candle", 3: "Ghost", 4: "Hat", 5: "Pumpkin",
+	6: "Spider Web", 7: "Skull", 8: "Toad", 9: "Candy", 10: "Lightning"}
 
 
 func _ready():

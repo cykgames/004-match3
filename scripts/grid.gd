@@ -17,6 +17,10 @@ const PIECE_FX_COLORS := {
 	4: Color(0.65, 0.40, 1.00),
 	5: Color(1.00, 0.55, 0.10),
 	6: Color(0.30, 0.95, 0.55),
+	7: Color(0.95, 0.95, 0.85),
+	8: Color(0.50, 0.95, 0.25),
+	9: Color(1.00, 0.30, 0.45),
+	10: Color(1.00, 0.95, 0.25),
 }
 # grid dimensions
 @export var grid_size_x = 6
@@ -52,6 +56,9 @@ var match3_core: Match3Core
 var moves_left: int = 0
 var _level_def: Dictionary = {}
 var _moves_consumed: int = 0
+# Indices into pieces_resources that may spawn this level (the level
+# definition's `pool` of piece type ids, resolved once per level).
+var _spawn_pool: Array[int] = []
 
 func _ready() -> void:
     rng.randomize()
@@ -84,7 +91,19 @@ func start_level(level: int) -> void:
     _level_def = LevelDefs.get_level(maxi(1, level))
     moves_left = int(_level_def.get("moves", 20))
     _moves_consumed = 0
-    current_diffuculty = clampi(int(_level_def.get("type_count", 3)) - 3, 0, 2)
+    current_diffuculty = clampi(int(_level_def.get("type_count", 3)) - 3, 0, 3)
+    # Resolve the level's spawn pool (piece type ids) to indices into
+    # pieces_resources. Fall back to the first `type_count` resources
+    # when the definition has no pool or a type is not bound.
+    _spawn_pool = []
+    var pool: Array = _level_def.get("pool", [])
+    for t in pool:
+        for i in range(pieces_resources.size()):
+            if int(pieces_resources[i].type) == int(t) and not _spawn_pool.has(i):
+                _spawn_pool.append(i)
+    if _spawn_pool.is_empty():
+        for i in range(mini(int(_level_def.get("type_count", 3)), pieces_resources.size())):
+            _spawn_pool.append(i)
 
 ## Spend one move (successful swap or shuffle). Returns false when the
 ## budget is already exhausted, so callers can refuse the action.
@@ -227,8 +246,7 @@ func _clear_selection() -> void:
 func create_piece_as_child(index) -> Piece:
     var new_piece = PiecePrefab.instantiate()
     
-    var rand_piece_index = randi_range(0, 2 + current_diffuculty)
-    var rand_piece_res = pieces_resources[rand_piece_index]
+    var rand_piece_res = pieces_resources[_spawn_pool[randi_range(0, _spawn_pool.size() - 1)]]
     
     new_piece.init(rand_piece_res, grid_size_x)
     # todo: create a single function for position
