@@ -11,12 +11,12 @@ const PiecePrefab = preload("res://scenes/piece.tscn")
 # Piece type -> match burst color (procedural FX; no new assets).
 # Types follow PieceRes.PieceType: BAT, CANDLE, GHOST, HAT, PUMPKIN, SPIDE_WEB.
 const PIECE_FX_COLORS := {
-	1: Color(0.62, 0.45, 0.85),
-	2: Color(1.00, 0.72, 0.30),
-	3: Color(0.90, 0.93, 1.00),
-	4: Color(0.45, 0.38, 0.55),
-	5: Color(1.00, 0.50, 0.20),
-	6: Color(0.75, 0.78, 0.80),
+	1: Color(1.00, 0.35, 0.80),
+	2: Color(1.00, 0.85, 0.20),
+	3: Color(0.40, 0.90, 1.00),
+	4: Color(0.65, 0.40, 1.00),
+	5: Color(1.00, 0.55, 0.10),
+	6: Color(0.30, 0.95, 0.55),
 }
 # grid dimensions
 @export var grid_size_x = 6
@@ -46,6 +46,12 @@ var _selected: Piece = null
 # if a function needs to change the state, it will be in 
 # this script instead
 var match3_core: Match3Core
+# Candy-Crush level state (LevelDefs). moves_left is authoritative here;
+# ScoreManager mirrors it for the HUD and judges clear/fail on
+# match_resolution_finished.
+var moves_left: int = 0
+var _level_def: Dictionary = {}
+var _moves_consumed: int = 0
 
 func _ready() -> void:
     rng.randomize()
@@ -57,8 +63,10 @@ func _ready() -> void:
     assert(not pieces_resources.is_empty(), "Add at least 1 piece resource")
     Events.swap_requested.connect(on_swap_requested)
     Events.shuffle_requested.connect(on_shuffle_requested)
-    Events.medium_dificulty_reached.connect(func(): current_diffuculty += 1)
-    Events.hard_dificulty_reached.connect(func(): current_diffuculty += 1)
+    # Level end: freeze input until the result overlay is dismissed.
+    Events.level_cleared.connect(func(_l, _s, _sc): lock_actions())
+    Events.level_failed.connect(func(_l, _sc): lock_actions())
+    start_level(Events.current_level)
 
     for i in range(grid_size_x * grid_size_y):
         pieces.push_back(null)
@@ -67,6 +75,26 @@ func _ready() -> void:
     # Match3Core extends Node: parent it so it is freed with the grid
     # (upstream never freed it -> one leaked Node per game session).
     add_child(match3_core)
+
+## Load a Candy-Crush level definition: move budget and the number of
+## distinct piece types that spawn (difficulty is per-level now, not
+## score-threshold driven). Called from _ready with Events.current_level
+## (main.gd sets it before instantiating the game scene).
+func start_level(level: int) -> void:
+    _level_def = LevelDefs.get_level(maxi(1, level))
+    moves_left = int(_level_def.get("moves", 20))
+    _moves_consumed = 0
+    current_diffuculty = clampi(int(_level_def.get("type_count", 3)) - 3, 0, 2)
+
+## Spend one move (successful swap or shuffle). Returns false when the
+## budget is already exhausted, so callers can refuse the action.
+func _consume_move() -> bool:
+    if moves_left <= 0:
+        return false
+    moves_left -= 1
+    _moves_consumed += 1
+    Events.move_used.emit(moves_left)
+    return true
 
 ## When actios are locked the player cant send inputs, except for quit (Escape).
 func lock_actions() -> void:
@@ -90,8 +118,9 @@ func swap_pieces(a, b) -> void:
 func on_shuffle_requested() -> void:
     assert(not action_locked)
     _clear_selection()
-    
-    Events.current_level -= 1
+    # A shuffle costs one move (Candy-Crush style), not a level.
+    if not _consume_move():
+        return
     lock_actions()
     var total_pieces = grid_size_x * grid_size_y
     var to_swap: Array = []
@@ -132,8 +161,10 @@ func on_swap_requested(a, b) -> void:
     await swap_pieces(a, b)
     var candidates = match3_core.get_candidate_matches_as_arrays(pieces, cmp_func)
     if candidates.is_empty():
+        # No match: swap back, no move spent (Candy-Crush rule).
         await swap_pieces(a, b)
-        
+    else:
+        _consume_move()
     unlock_actions()
     try_next_match()
 
@@ -300,6 +331,14 @@ func try_next_match() -> void:
             _last_match_type = next_match.type
             var multiplier = multipliers[4 - _last_match_type] # skip "NO_MATCH"
             multiplier = multiplier + _combo_count
+            # Collect-goal bookkeeping: report cleared types for this batch.
+            var type_counts := {}
+            for p in scored_pieces:
+                if p != null and is_instance_valid(p):
+                    var t := int(p._piece_res.type)
+                    type_counts[t] = int(type_counts.get(t, 0)) + 1
+            if not type_counts.is_empty():
+                Events.piece_type_matched.emit(type_counts)
             pieces_tweener.animate_score(scored_pieces, multiplier, _combo_count)
             _spawn_match_fx(scored_pieces, multiplier, _combo_count)
             await pieces_tweener.animate_score_finished
@@ -314,7 +353,12 @@ func try_next_match() -> void:
     Events.combo_ended.emit(_combo_count)
     if Events.current_level < 0:
         Events.game_over.emit(Events.current_score)
-    
+    # Cascades settled: ScoreManager judges clear/fail here (only after
+    # at least one move was spent, so the opening cascade never ends a
+    # level on its own).
+    if _moves_consumed > 0:
+        Events.match_resolution_finished.emit()
+
     __debug_match_call_count -= 1
 
 ## Used to compare pieces. This method is passed to "match_3_core.gd" to 

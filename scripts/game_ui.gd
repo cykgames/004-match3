@@ -8,12 +8,14 @@ extends Control
 func _ready():
     if not grid.is_node_ready():
         await grid.ready
+    # main.gd sets Events.current_level before instantiating (level
+    # select / Next); default to 1 for a plain New Game.
+    if Events.current_level < 1:
+        Events.current_level = 1
     grid.try_next_match()
-    Events.current_level = 1
-    # W5: normalize the theme to the level-1 identity on every new game
-    # (ThemeApplier re-applies on level_changed).
+    # ThemeApplier / ScoreManager / Music re-apply on level_changed.
     if Events.has_signal("level_changed"):
-        Events.level_changed.emit(1)
+        Events.level_changed.emit(Events.current_level)
     
     Events.game_over.connect(func(_score): self.queue_free())
     # The border stretches with the viewport; keep the board centered in it.

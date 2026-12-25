@@ -9,11 +9,10 @@ func change_value_to(new_value):
     
 func add_value(amount):
     value += amount
-    
-func _physics_process(delta):
-#    var multiplier = (floor(Events.current_score) + Events.current_level) * 0.1
-#    print(Events.current_score / 1000)
-    value -= 15 * delta
+
+# No timer decay anymore: ScoreManager drives this bar as goal progress
+# (score toward the level target). The reached_zero signal is kept for
+# compatibility but is no longer emitted by gameplay.
 
 func _on_value_changed(v):
     if v <= 1:

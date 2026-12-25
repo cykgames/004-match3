@@ -24,11 +24,11 @@ static func _spooky_night() -> Dictionary:
 		"display_name": "Spooky Night",
 		"layers": [
 			{"name": "LayerFar_MoonlitSky", "kind": "gradient", "parallax": 0.15,
-				"color_a": Color(0.05, 0.07, 0.16), "color_b": Color(0.13, 0.10, 0.24)},
+				"color_a": Color(0.16, 0.20, 0.42), "color_b": Color(0.28, 0.20, 0.50)},
 			{"name": "LayerMid_BatHills", "kind": "silhouette", "parallax": 0.45,
-				"color": Color(0.07, 0.09, 0.19), "hill_seed": 1.7, "hill_base": 250.0},
+				"color": Color(0.14, 0.16, 0.32), "hill_seed": 1.7, "hill_base": 250.0},
 			{"name": "LayerNear_FogBand", "kind": "band", "parallax": 0.80,
-				"color": Color(0.16, 0.13, 0.28, 0.55), "band_y": 300.0, "band_h": 60.0},
+				"color": Color(0.30, 0.24, 0.48, 0.55), "band_y": 300.0, "band_h": 60.0},
 		],
 		"decor": [
 			{"name": "Decor_Moon", "kind": "disc", "color": Color(0.95, 0.90, 0.70),

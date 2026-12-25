@@ -6,14 +6,21 @@ extends Node2D
 
 const UiGamePrefab = preload("res://scenes/game.tscn")
 const UiGameOverPrefab = preload("res://scenes/game_over.tscn")
+const UiLevelResultPrefab = preload("res://scenes/level_result.tscn")
 @onready var ui_menu = $MainMenuUI
 var ui_game = null
 var ui_game_over = null
+var ui_level_result = null
 
 # Best-score persistence for the title screen (branding pass). Lives in
 # user:// so it survives restarts; no gameplay values are touched.
 const BEST_SCORE_FILE := "user://spooky_swap_best.cfg"
 var _best_score := 0
+
+# Candy-Crush progression: highest unlocked level + best stars per level.
+const PROGRESS_FILE := "user://spooky_swap_progress.cfg"
+var _unlocked_level := 1
+var _stars: Dictionary = {}
 
 func _ready():
     # Desktop convenience only; on phones the window IS the screen.
@@ -21,6 +28,8 @@ func _ready():
         get_window().size *= 2
         get_window().position = Vector2.ZERO
     Events.game_over.connect(on_game_over)
+    Events.level_cleared.connect(on_level_cleared)
+    Events.level_failed.connect(on_level_failed)
     # Audio layer only: the menu track plays on the title screen (Music
     # autoload, no-op in headless). Gameplay untouched.
     var mm := get_node_or_null("/root/Music")
@@ -34,7 +43,9 @@ func _ready():
     get_viewport().size_changed.connect(_refit_ui)
     _fit_ui(ui_menu)
     _best_score = _load_best_score()
+    _load_progress()
     _refresh_best_label()
+    _build_level_select()
 
 func on_game_over(score):
     if int(score) > _best_score:
@@ -52,12 +63,46 @@ func on_game_over(score):
     _fit_ui(ui_game_over)
 
 func _on_btn_new_game_pressed():
-    # Clear first so this also works as "restart" from any state.
+    start_level(1)
+
+## Start a specific level (level select / Next / Retry). Sets
+## Events.current_level before instantiating so grid + ScoreManager
+## load the right LevelDefs definition.
+func start_level(level: int) -> void:
+    Events.current_level = maxi(1, level)
     _clear_ui_game()
     _clear_ui_game_over()
+    _clear_ui_level_result()
     ui_game = UiGamePrefab.instantiate()
     add_child(ui_game)
     _fit_ui(ui_game)
+
+func on_level_cleared(level: int, stars: int, score: int) -> void:
+    _note_score(int(score))
+    if level + 1 > _unlocked_level:
+        _unlocked_level = level + 1
+    if stars > int(_stars.get(level, 0)):
+        _stars[level] = stars
+    _save_progress()
+    _build_level_select()
+    _show_level_result(true, level, stars, int(score))
+
+func on_level_failed(level: int, score: int) -> void:
+    _note_score(int(score))
+    _show_level_result(false, level, 0, int(score))
+
+func _show_level_result(cleared: bool, level: int, stars: int, score: int) -> void:
+    _clear_ui_level_result()
+    ui_level_result = UiLevelResultPrefab.instantiate()
+    ui_level_result.init(cleared, level, stars, score)
+    add_child(ui_level_result)
+    _fit_ui(ui_level_result)
+
+func _note_score(score: int) -> void:
+    if score > _best_score:
+        _best_score = score
+        _save_best_score()
+    _refresh_best_label()
 
 ## Pin a UI root Control to the viewport visible rect. Controls under a
 ## Node2D have a zero anchor reference area (Godot 4), so anchors alone
@@ -75,6 +120,7 @@ func _refit_ui():
     _fit_ui(ui_menu)
     _fit_ui(ui_game)
     _fit_ui(ui_game_over)
+    _fit_ui(ui_level_result)
 
 func _on_btn_exit_pressed():
     get_tree().quit()
@@ -87,7 +133,9 @@ func restart_game():
 func back_to_menu():
     _clear_ui_game()
     _clear_ui_game_over()
+    _clear_ui_level_result()
     _refresh_best_label()
+    _build_level_select()
     # Audio layer only: returning to the menu restores the menu track.
     var mm := get_node_or_null("/root/Music")
     if mm != null and mm.has_method("play_menu"):
@@ -106,6 +154,11 @@ func _clear_ui_game_over():
         ui_game_over.queue_free()
     ui_game_over = null
 
+func _clear_ui_level_result():
+    if is_instance_valid(ui_level_result):
+        ui_level_result.queue_free()
+    ui_level_result = null
+
 func _on_go_back_request():
     _go_back()
 
@@ -114,12 +167,49 @@ func _input(event):
         _go_back()
 
 func _go_back():
-    if is_instance_valid(ui_game_over):
+    if is_instance_valid(ui_level_result):
+        _clear_ui_level_result()
+    elif is_instance_valid(ui_game_over):
         _clear_ui_game_over()
     elif is_instance_valid(ui_game):
         _clear_ui_game()
     else:
         get_tree().quit()
+
+## Level-select buttons (1..LevelDefs.LEVEL_COUNT) on the title screen;
+## locked levels are disabled. Rebuilt whenever progress changes.
+func _build_level_select() -> void:
+    var container := get_node_or_null("MainMenuUI/Background/MarginContainer/HBoxContainer/LevelSelect") as GridContainer
+    if container == null:
+        return
+    for c in container.get_children():
+        c.queue_free()
+    for i in range(1, LevelDefs.LEVEL_COUNT + 1):
+        var b := Button.new()
+        b.custom_minimum_size = Vector2(0, 26)
+        b.text = "%d%s" % [i, " ★" if int(_stars.get(i, 0)) > 0 else ""]
+        b.disabled = i > _unlocked_level
+        var lvl := i
+        b.pressed.connect(func(): start_level(lvl))
+        container.add_child(b)
+
+func _load_progress() -> void:
+    var cfg := ConfigFile.new()
+    if cfg.load(PROGRESS_FILE) != OK:
+        return
+    _unlocked_level = maxi(1, int(cfg.get_value("progress", "unlocked", 1)))
+    _stars = {}
+    for i in range(1, LevelDefs.LEVEL_COUNT + 1):
+        var s := int(cfg.get_value("stars", str(i), 0))
+        if s > 0:
+            _stars[i] = s
+
+func _save_progress() -> void:
+    var cfg := ConfigFile.new()
+    cfg.set_value("progress", "unlocked", _unlocked_level)
+    for i in _stars:
+        cfg.set_value("stars", str(i), int(_stars[i]))
+    cfg.save(PROGRESS_FILE)
 
 func _load_best_score() -> int:
     var cfg := ConfigFile.new()

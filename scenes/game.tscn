@@ -51,12 +51,14 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_tn0mm")
 
-[node name="ScoreManager" type="Node2D" parent="." node_paths=PackedStringArray("progress", "level", "button", "score")]
+[node name="ScoreManager" type="Node2D" parent="." node_paths=PackedStringArray("progress", "level", "button", "score", "moves_label", "goal_label")]
 script = ExtResource("2_btnxs")
 progress = NodePath("../HudLayer/HBoxContainer/TopBar/HBoxContainer/MarginContainer/CurrentLevelProgress")
-level = NodePath("../HudLayer/HBoxContainer/TopBar/HBoxContainer/HBoxContainer/Level")
+level = NodePath("../HudLayer/HBoxContainer/TopBar/HBoxContainer/HBoxContainer/Row/Level")
 button = NodePath("../HudLayer/HBoxContainer/BottomBar/MarginContainer/HBoxContainer/Shuffle")
-score = NodePath("../HudLayer/HBoxContainer/TopBar/HBoxContainer/HBoxContainer/Score")
+score = NodePath("../HudLayer/HBoxContainer/TopBar/HBoxContainer/HBoxContainer/Row/Score")
+moves_label = NodePath("../HudLayer/HBoxContainer/TopBar/HBoxContainer/HBoxContainer/Row/Moves")
+goal_label = NodePath("../HudLayer/HBoxContainer/GoalBar/GoalLabel")
 
 [node name="Background" type="ColorRect" parent="."]
 layout_mode = 1
@@ -130,20 +132,24 @@ layout_mode = 2
 theme_override_constants/margin_left = 20
 theme_override_constants/margin_right = 20
 
-[node name="Score" type="Label" parent="HudLayer/HBoxContainer/TopBar/HBoxContainer/HBoxContainer"]
+[node name="Row" type="HBoxContainer" parent="HudLayer/HBoxContainer/TopBar/HBoxContainer/HBoxContainer"]
 layout_mode = 2
-size_flags_horizontal = 0
+theme_override_constants/separation = 12
+
+[node name="Score" type="Label" parent="HudLayer/HBoxContainer/TopBar/HBoxContainer/HBoxContainer/Row"]
+layout_mode = 2
+size_flags_horizontal = 4
 size_flags_vertical = 1
 theme = ExtResource("3_dsy0w")
 theme_override_font_sizes/font_size = 18
 text = "0
 "
-horizontal_alignment = 1
+horizontal_alignment = 0
 vertical_alignment = 2
 justification_flags = 0
 script = ExtResource("4_0ssm6")
 
-[node name="Level" type="Label" parent="HudLayer/HBoxContainer/TopBar/HBoxContainer/HBoxContainer"]
+[node name="Level" type="Label" parent="HudLayer/HBoxContainer/TopBar/HBoxContainer/HBoxContainer/Row"]
 z_index = 1
 custom_minimum_size = Vector2(26, 26)
 layout_mode = 2
@@ -155,6 +161,16 @@ text = "1"
 horizontal_alignment = 1
 vertical_alignment = 2
 script = ExtResource("6_m5hg8")
+
+[node name="Moves" type="Label" parent="HudLayer/HBoxContainer/TopBar/HBoxContainer/HBoxContainer/Row"]
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 1
+theme = ExtResource("3_dsy0w")
+theme_override_font_sizes/font_size = 14
+text = "Moves 20"
+horizontal_alignment = 1
+vertical_alignment = 2
 
 [node name="MarginContainer" type="MarginContainer" parent="HudLayer/HBoxContainer/TopBar/HBoxContainer"]
 layout_mode = 2
@@ -172,6 +188,26 @@ theme_override_styles/background = SubResource("StyleBoxFlat_prog_bg")
 theme_override_styles/fill = SubResource("StyleBoxFlat_prog_fill")
 value = 50.0
 script = ExtResource("7_jogc1")
+
+[node name="GoalBar" type="ColorRect" parent="HudLayer/HBoxContainer"]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.16, 0.10, 0.24, 1)
+
+[node name="GoalLabel" type="Label" parent="HudLayer/HBoxContainer/GoalBar"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.4, 1)
+theme_override_font_sizes/font_size = 12
+text = "Goal: Score 300"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="MarginContainer" type="MarginContainer" parent="HudLayer/HBoxContainer"]
 z_index = 2

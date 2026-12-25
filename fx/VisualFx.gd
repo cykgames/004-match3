@@ -34,8 +34,8 @@ var _params := {
 	"vignette": 0.30,
 	"aberration": 0.0010,
 	"grain": 0.018,
-	"saturation": 1.05,
-	"contrast": 1.05,
+	"saturation": 1.18,
+	"contrast": 1.07,
 }
 var _flash := 0.0
 var _flash_decay := 4.5

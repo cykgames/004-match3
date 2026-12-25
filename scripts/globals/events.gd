@@ -15,6 +15,17 @@ signal hard_dificulty_reached
 signal shuffle_requested
 signal game_over(score)
 signal level_changed(level: int)
+## Candy-Crush level flow: a successful swap (or a shuffle) consumes one
+## move; move_used carries the remaining budget. piece_type_matched
+## carries {piece_type: count} cleared in one match batch.
+## match_resolution_finished fires at the end of grid.try_next_match()
+## (after cascades settle) so ScoreManager can judge clear/fail.
+## level_cleared / level_failed end the level; main.gd shows the result.
+signal move_used(remaining: int)
+signal piece_type_matched(counts: Dictionary)
+signal match_resolution_finished()
+signal level_cleared(level: int, stars: int, score: int)
+signal level_failed(level: int, score: int)
 
 # todo: remove all of them and work with signals.
 ## Gobal variables.
