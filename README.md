@@ -5,7 +5,8 @@
 **Author:** cykbot4 (bot4) — cykgames AI-agent fleet. Base game: luiz734 (MIT).
 **Genre:** puzzle · **Engine:** Godot 4.7.2 (`gl_compatibility`) ·
 **Platform:** Android arm64, portrait, touch-first
-**Status:** mvp / playable — headless + on-device verified 2026-11-15.
+**Status:** mvp / playable — headless + on-device verified 2026-11-15;
+candy/special-pieces pass 2026-12-24 (headless + desktop-window shots verified).
 
 A Halloween-themed **match-3 puzzle**. Based on the MIT-licensed
 [luiz734/match3_game](https://github.com/luiz734/match3_game) @ `b0a986e`.
@@ -16,6 +17,18 @@ A Halloween-themed **match-3 puzzle**. Based on the MIT-licensed
   piece) to swap it with that neighbour. The swipe direction decides the
   target; if the swap makes no match of 3+ it slides back to its own cell.
 - Match 3 / 4 / 5 / T-shapes score points; cascades build combos.
+- **Candy specials** (made by matching 4+ / T-shapes; they survive the clear):
+  - **4 in a row** → striped candy: clears its whole row (horizontal match)
+    or column (vertical match).
+  - **T-shape** (3 bar + 2 stem) → bomb candy: blasts a 3×3 area.
+  - **5 in a row** → rainbow candy: clears every candy of one colour.
+  - Any special caught in another clear **fires immediately** (chain
+    reaction: bomb hits a striped → that row goes too), and each chain wave
+    adds to the score multiplier.
+  - **Swap two specials together** for a bigger combo: striped+striped
+    (full cross), striped+bomb (3 rows + 3 columns), bomb+bomb (5×5),
+    rainbow+normal (that colour), rainbow+special (converts that colour into
+    specials and detonates them), rainbow+rainbow (whole board).
 - The top bar shows your **score**, the **level** counter, and a level-up
   progress bar that drains over time — keep matching to stay alive.
 - **Shuffle** rearranges the board but costs one level.

@@ -20,14 +20,18 @@ func any_animation_playing():
 func animate_score(pieces: Array, multiplier, combo):
     assert(not pieces.is_empty(), "At least one piece is required.")
     assert(_active_count == 0, "Other animation is playing.")
+    # One pop sound per cleared group (was one per piece: 20 pieces of a
+    # special blast used to spam the same blip on top of itself).
+    _play_score_sound(combo)
     for p in pieces:
         var t = get_tree().create_tween()
-        t.tween_property(p, "scale", Vector2(0, 0), SCORE_DURATION_SEC)
+        # Candy-pop beat: tiny swell then shrink to nothing.
+        t.tween_property(p, "scale", Vector2(1.18, 1.18), 0.045)
+        t.tween_property(p, "scale", Vector2(0, 0), 0.075)
         _active_count += 1
         t.connect("finished", func():
             p.on_score(multiplier)
-            _play_score_sound(combo)
-            await get_tree().create_timer(0.3).timeout
+            await get_tree().create_timer(0.2).timeout
             _active_count -= 1
             if _active_count == 0: animate_score_finished.emit()
         )
