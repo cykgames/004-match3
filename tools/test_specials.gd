@@ -9,6 +9,7 @@ extends Node
 
 const GamePrefab = preload("res://scenes/game.tscn")
 const Match3Core = preload("res://scripts/standalone/match3_core.gd")
+const PiecePrefab = preload("res://scenes/piece.tscn")
 const GX = 6
 const GY = 8
 
@@ -45,6 +46,14 @@ func _check(test_name: String, cond: bool) -> void:
 
 func _idx(r: int, c: int) -> int:
 	return r * GX + c
+
+## Count visible beam sprites in the fx pool (FX2 rainbow_wipe check).
+func _visible_beams(fx) -> int:
+	var n := 0
+	for child in fx.get_children():
+		if child is Sprite2D and child.visible and child.has_meta("is_beam"):
+			n += 1
+	return n
 
 func _idle(grid) -> void:
 	var frames := 0
@@ -318,6 +327,60 @@ func _run_all() -> void:
 	_check("fresh game board has no specials before first swap", not any_special)
 	_check("fresh game board filled", _board_ok(grid2))
 	game2.queue_free()
+
+	# ---- 15. FX2: rainbow+rainbow fires the dedicated rainbow_wipe --------
+	await _reset_board(_grid)
+	_plant(_grid, _idx(3, 3), 0, Piece.Special.RAINBOW, 0)
+	_plant(_grid, _idx(3, 4), 1, Piece.Special.RAINBOW, 1)
+	var fx = _grid._fx_pool()
+	var beams_before := _visible_beams(fx)
+	_grid._play_combo_plan_fx(_grid.pieces[_idx(3, 3)], _grid.pieces[_idx(3, 4)])
+	var beams_after := _visible_beams(fx)
+	_check("rainbow+rainbow combo FX spawns cross beams (FX2)",
+		beams_after >= beams_before + 6)
+	# A single rainbow must NOT use the wipe flourish (no extra beams).
+	await _reset_board(_grid)
+	_plant(_grid, _idx(3, 3), 0, Piece.Special.RAINBOW, 0)
+	_plant(_grid, _idx(3, 4), 1, Piece.Special.STRIPED_H)
+	for child in fx.get_children():
+		if child is Sprite2D and child.has_meta("is_beam"):
+			child.visible = false
+	var beams_b2 := _visible_beams(fx)
+	_grid._play_combo_plan_fx(_grid.pieces[_idx(3, 3)], _grid.pieces[_idx(3, 4)])
+	_check("rainbow+striped keeps the plain rainbow FX (no wipe beams)",
+		_visible_beams(fx) == beams_b2)
+
+	# ---- 16. FX1: big pulse + zoom are safe no-ops under headless ---------
+	fx.spawn_big_pulse(7, 2)
+	fx.zoom_pulse(1.0)
+	_check("zoom_pulse is a no-op under headless (scale stays 1)",
+		_grid.scale == Vector2.ONE)
+
+	# ---- 17. Hue-separation tints (clock silver-blue, donut magenta) ------
+	var clock_piece = PiecePrefab.instantiate()
+	clock_piece.init(preload("res://resources/clock.tres"), GX)
+	add_child(clock_piece)
+	_check("clock piece carries the silver-blue tint",
+		clock_piece._base_tint == Color(0.72, 0.88, 1.12)
+		and clock_piece.texture_rect.modulate == Color(0.72, 0.88, 1.12))
+	clock_piece.set_selected(true)
+	await get_tree().create_timer(0.2).timeout
+	clock_piece.set_selected(false)
+	await get_tree().create_timer(0.2).timeout
+	_check("selection feedback multiplies on top of the tint and restores it",
+		clock_piece.texture_rect.modulate == Color(0.72, 0.88, 1.12))
+	clock_piece.queue_free()
+	var donut_piece = PiecePrefab.instantiate()
+	donut_piece.init(preload("res://resources/donut.tres"), GX)
+	add_child(donut_piece)
+	_check("donut piece carries the magenta tint",
+		donut_piece._base_tint == Color(1.12, 0.60, 0.98))
+	donut_piece.queue_free()
+	var bat_piece = PiecePrefab.instantiate()
+	bat_piece.init(preload("res://resources/bat.tres"), GX)
+	add_child(bat_piece)
+	_check("untinted types stay white", bat_piece._base_tint == Color.WHITE)
+	bat_piece.queue_free()
 
 	# cleanup: cancel any pending score timers before quitting
 	await get_tree().process_frame

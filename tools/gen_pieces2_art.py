@@ -118,6 +118,19 @@ def shape_circle_plain():
     return _alpha_from_dist(1.0 - np.hypot(x, y), sc)
 
 
+def shape_marble():
+    """Glass marble: sphere + a small protruding glint diamond at the upper
+    right (2026-12-25 redraw). The plain-circle silhouette collided with the
+    clock in shared chapter pools; the glint point makes the outline distinct
+    and reads as a shiny glass token at 32 px."""
+    x, y, sc = _grid()
+    body = 0.90 - np.hypot(x, y)
+    glint = _polygon_sdf(x, y, [(0.60, -0.82), (0.82, -0.60),
+                                (0.60, -0.38), (0.38, -0.60)])
+    d = np.maximum(body, glint)
+    return _alpha_from_dist(d, sc)
+
+
 def shape_balloon():
     """Ellipse body + small triangle knot at the bottom (image y is down)."""
     x, y, sc = _grid()
@@ -252,13 +265,21 @@ def _det_clock(mask):
 
 
 def _det_marble(mask):
-    swirl_a = _detail_ring(0.0, 0.0, 0.62, 0.44, squash=0.55, rot_deg=25.0)
-    swirl_b = _detail_ring(0.0, 0.0, 0.34, 0.20, squash=0.55, rot_deg=25.0)
-    shine = _detail_circle(-0.30, -0.34, 0.13)
+    # 2026-12-25 redraw: classic glass-marble cat's-eye. Two thick white
+    # ribbons cross the sphere (reads at 32 px), a cyan counter-swirl adds
+    # depth, and a big specular + edge glint sell the glass. The old recipe
+    # was two thin rings on a flat blue disc -- too weak a silhouette.
+    ribbon_a = _detail_ring(0.0, 0.0, 0.78, 0.52, squash=0.42, rot_deg=28.0)
+    ribbon_b = _detail_ring(0.0, 0.0, 0.78, 0.52, squash=0.42, rot_deg=-32.0)
+    swirl = _detail_ring(0.0, 0.0, 0.40, 0.26, squash=0.55, rot_deg=25.0)
+    shine = _detail_circle(-0.30, -0.34, 0.16)
+    glint = _detail_circle(0.56, -0.56, 0.08)
     return [
-        (swirl_a, _hex_rgb("#7CFF6B")),
-        (swirl_b, _hex_rgb("#B8F4FF")),
+        (ribbon_a, _hex_rgb("#F4FBFF")),
+        (ribbon_b * 0.85, _hex_rgb("#BFE9FF")),
+        (swirl * 0.9, _hex_rgb("#37C6FF")),
         (shine, _hex_rgb("#FFFFFF")),
+        (glint, _hex_rgb("#FFFFFF")),
     ]
 
 
@@ -351,7 +372,7 @@ PIECES2 = [
     ("pieces2_12_rose.png", 12, 345.0, 0.88, 0.99, shape_petal_flower, _det_rose),
     ("pieces2_13_balloon.png", 13, 195.0, 0.90, 0.99, shape_balloon, _det_balloon),
     ("pieces2_14_clock.png", 14, 35.0, 0.88, 0.99, shape_circle_plain, _det_clock),
-    ("pieces2_15_marble.png", 15, 210.0, 0.88, 0.99, shape_circle_plain, _det_marble),
+    ("pieces2_15_marble.png", 15, 215.0, 0.92, 0.95, shape_marble, _det_marble),
     ("pieces2_16_chocolate.png", 16, 28.0, 0.86, 0.96, shape_choc_bar, _det_choc),
     ("pieces2_17_dessert.png", 17, 150.0, 0.85, 0.99, shape_cone_scoop, _det_dessert),
     ("pieces2_18_donut.png", 18, 335.0, 0.88, 0.99,

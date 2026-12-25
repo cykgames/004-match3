@@ -16,6 +16,10 @@ uniform float saturation : hint_range(0.0, 2.0) = 1.06;
 uniform float contrast : hint_range(0.5, 2.0) = 1.04;
 uniform float flash : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 flash_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+// Big-clear colour pulse: saturation kick + tint wash (FX1, 2026-12-25).
+// Same pass as flash -> zero extra draw cost; pulse=0 is a pure no-op.
+uniform float pulse : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 pulse_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform vec2 aspect = vec2(1.0, 1.0);
 
 vec3 bright(vec3 c) {
@@ -62,6 +66,12 @@ void fragment() {
 
 	// Impact flash.
 	col = mix(col, flash_color.rgb, flash);
+
+	// Big-clear colour pulse: push saturation up and wash toward pulse_color.
+	// mix() with pulse=0 keeps this a cheap no-op on normal frames.
+	float luma2 = dot(col, vec3(0.299, 0.587, 0.114));
+	vec3 sat_col = mix(vec3(luma2), col, 1.0 + pulse * 1.1);
+	col = mix(col, sat_col * pulse_color.rgb, pulse * 0.65);
 
 	COLOR = vec4(clamp(col, vec3(0.0), vec3(1.0)), 1.0);
 }

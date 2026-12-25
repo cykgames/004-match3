@@ -53,6 +53,9 @@ var _shake_tween: Tween = null
 var _shake_base := Vector2.ZERO
 var _shake_restore: Node2D = null
 var _last_combo_big_ms := -10000
+var _last_pulse_ms := -10000
+var _zoom_tween: Tween = null
+var _zoom_base := Vector2.ONE
 var _confetti_layer: CanvasLayer = null
 var _confetti: GPUParticles2D = null
 
@@ -99,6 +102,7 @@ func _ready() -> void:
 		b.texture = _burst_tex
 		b.material = _add_mat
 		b.visible = false
+		b.set_meta("is_beam", true)
 		add_child(b)
 		_beams.append(b)
 	for i in range(MAX_SWEEPS):
@@ -121,6 +125,7 @@ func _ready() -> void:
 	if par is Node2D:
 		_shake_restore = par
 		_shake_base = (par as Node2D).position
+		_zoom_base = (par as Node2D).scale
 	# Screen-space confetti for level clear (fx.md T6): one pre-allocated
 	# GPUParticles2D on a CanvasLayer above the result overlay. Parented to
 	# the grid (fx_pool's parent) so the fx_pool node budget tests, which
@@ -420,6 +425,41 @@ func _flash(color: Color, strength: float, decay: float) -> void:
 	if vfx != null and vfx.has_method("flash"):
 		vfx.flash(color, strength, decay)
 
+## FX1 (2026-12-25): full-screen colour pulse + board zoom punch for big
+## clears (5+ pieces in one wave). Throttled to one per 400 ms so back-to-
+## back cascades never strobe the screen. No-op under headless.
+func spawn_big_pulse(count: int, combo: int = 0) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var now_ms := Time.get_ticks_msec()
+	if now_ms - _last_pulse_ms < 400:
+		return
+	_last_pulse_ms = now_ms
+	var strength := clampf(0.30 + 0.05 * float(count - 5)
+			+ 0.06 * float(mini(combo, 4)), 0.30, 0.75)
+	# Warm gold for plain big clears, drifting hot pink as the cascade climbs.
+	var warm := Color(1.0, 0.78, 0.45).lerp(Color(1.0, 0.45, 0.78),
+			clampf(float(mini(combo, 4)) / 4.0, 0.0, 1.0))
+	var vfx = get_node_or_null("/root/VisualFx")
+	if vfx != null and vfx.has_method("pulse"):
+		vfx.pulse(warm, strength, 3.0)
+	zoom_pulse(0.5 + 0.10 * float(mini(count - 5, 6)) + 0.08 * float(mini(combo, 4)))
+
+## Board zoom punch: scale the grid 1.0 -> 1.0+amp -> 1.0 (one tween, always
+## lands exactly on the base scale). Complements shake() (position); the two
+## never fight because they drive different properties. No-op under headless.
+func zoom_pulse(strength: float = 0.6) -> void:
+	if _shake_restore == null or DisplayServer.get_name() == "headless":
+		return
+	if _zoom_tween != null and _zoom_tween.is_valid():
+		_zoom_tween.kill()
+	var amp: float = 0.018 * clampf(strength, 0.0, 2.0)
+	_zoom_tween = create_tween()
+	_zoom_tween.tween_property(_shake_restore, "scale",
+			_zoom_base * (1.0 + amp), 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_zoom_tween.tween_property(_shake_restore, "scale",
+			_zoom_base, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+
 ## Single juice contract for grid.gd: pick VFX + SFX by event kind.
 ## kind: "m3"|"m4"|"mt"|"m5"|"stripe_h"|"stripe_v"|"bomb"|"rainbow"|
 ##       "combo_big"|"swap"|"invalid"
@@ -551,6 +591,39 @@ func play_event_fx(kind: String, pos: Vector2, color: Color, combo: int = 0) -> 
 			play_sfx("stripe_h", 1.0, -1.0)
 			play_sfx("bomb", 1.0, -1.0)
 			_flash(Color(1.0, 0.82, 0.45), 0.40, 5.0)
+		"rainbow_wipe":
+			# rainbow + rainbow (FX2, 2026-12-25): the board-wipe combo gets
+			# its own flourish -- full-screen white cross (thick centre beams
+			# + four hue-cycled offset beams), a rainbow sweep across the
+			# screen, three shockwaves and the strongest shake in the pool.
+			var mid := Vector2(96.0, 128.0)
+			spawn_beam(Vector2(0.0, mid.y), Vector2(192.0, mid.y), Color.WHITE, 20.0, 0.34)
+			spawn_beam(Vector2(mid.x, 0.0), Vector2(mid.x, 256.0), Color.WHITE, 20.0, 0.34)
+			for k in range(4):
+				var hue := float(k) / 4.0
+				var bc := Color.from_hsv(hue, 0.85, 1.0)
+				var dy := -48.0 if k < 2 else 48.0
+				var dx := -48.0 if (k % 2) == 0 else 48.0
+				if k < 2:
+					spawn_beam(Vector2(0.0, mid.y + dy), Vector2(192.0, mid.y + dy), bc, 12.0, 0.30)
+				else:
+					spawn_beam(Vector2(mid.x + dx, 0.0), Vector2(mid.x + dx, 256.0), bc, 12.0, 0.30)
+			spawn_rainbow_sweep(Vector2(0.0, 200.0), Vector2(192.0, 56.0), 0.55)
+			spawn_shockwave(mid, Color.WHITE, 120.0, 0.36)
+			var w2 := get_tree().create_timer(0.08)
+			w2.timeout.connect(func() -> void:
+				spawn_shockwave(mid, Color.from_hsv(0.33, 0.85, 1.0), 150.0, 0.40), CONNECT_ONE_SHOT)
+			var w3 := get_tree().create_timer(0.16)
+			w3.timeout.connect(func() -> void:
+				spawn_shockwave(mid, Color.from_hsv(0.66, 0.85, 1.0), 180.0, 0.44), CONNECT_ONE_SHOT)
+			for k in range(6):
+				var ang := float(k) * PI / 3.0
+				spawn_big_burst(mid + Vector2(cos(ang) * 52.0, sin(ang) * 52.0),
+					Color.from_hsv(float(k) / 6.0, 0.85, 1.0), 1.7, false)
+			shake(1.0, 0.34)
+			play_sfx("rainbow", 1.0, 0.0)
+			play_sfx("chain", 1.2, -2.0)
+			_flash(Color.WHITE, 0.55, 3.2)
 		"swap":
 			spawn_halos(pos, Color.WHITE, 0.6)
 			play_sfx("swap", randf_range(0.98, 1.02), -4.0)
@@ -580,6 +653,15 @@ func celebrate_level_clear(stars: int) -> void:
 				_confetti.emitting = false
 		stop_t.timeout.connect(stop_cb, CONNECT_ONE_SHOT)
 
+
+## Cancel an in-flight zoom punch and snap back to the base scale (called on
+## game teardown/restart so a killed tween never leaves the board scaled).
+func cancel_zoom() -> void:
+	if _zoom_tween != null and _zoom_tween.is_valid():
+		_zoom_tween.kill()
+	_zoom_tween = null
+	if _shake_restore != null:
+		_shake_restore.scale = _zoom_base
 
 ## Full pool reset: stop audio, hide labels, stop bursts, kill tweens.
 ## Called on game teardown/restart so no FX state leaks between games.
@@ -611,8 +693,12 @@ func reset() -> void:
 	if _shake_tween != null and _shake_tween.is_valid():
 		_shake_tween.kill()
 	_shake_tween = null
+	if _zoom_tween != null and _zoom_tween.is_valid():
+		_zoom_tween.kill()
+	_zoom_tween = null
 	if _shake_restore != null:
 		_shake_restore.position = _shake_base
+		_shake_restore.scale = _zoom_base
 	_burst_idx = 0
 	_label_idx = 0
 	_audio_idx = 0

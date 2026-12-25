@@ -40,6 +40,9 @@ var _params := {
 var _flash := 0.0
 var _flash_decay := 4.5
 var _flash_color := Color(1, 1, 1)
+var _pulse := 0.0
+var _pulse_decay := 3.0
+var _pulse_color := Color(1, 1, 1)
 var _warm_t := 0.0
 var _fps_acc := 0.0
 var _fps_frames := 0
@@ -124,6 +127,19 @@ func flash(color := Color(1, 1, 1), strength := 0.4, decay := 4.5) -> void:
 	_mat.set_shader_parameter("flash", _flash)
 
 
+## Big-clear colour pulse (FX1): saturation kick + tint wash, decays to 0.
+## Only the full shader has the `pulse` param; on lite/off quality this is a
+## graceful no-op (adaptive quality already stepped down for slow devices).
+func pulse(color := Color(1, 1, 1), strength := 0.5, decay := 3.0) -> void:
+	if _mat == null or _quality < 2:
+		return
+	_pulse_color = color
+	_pulse = clampf(maxf(_pulse, strength), 0.0, 1.0)
+	_pulse_decay = maxf(0.1, decay)
+	_mat.set_shader_parameter("pulse_color", _pulse_color)
+	_mat.set_shader_parameter("pulse", _pulse)
+
+
 ## Current quality level: 2 full, 1 lite, 0 off.
 func quality() -> int:
 	return _quality
@@ -135,6 +151,9 @@ func _process(delta: float) -> void:
 	if _flash > 0.0:
 		_flash = maxf(0.0, _flash - delta * _flash_decay)
 		_mat.set_shader_parameter("flash", _flash)
+	if _pulse > 0.0:
+		_pulse = maxf(0.0, _pulse - delta * _pulse_decay)
+		_mat.set_shader_parameter("pulse", _pulse)
 	_warm_t += delta
 	if _warm_t > 2.5 and _quality > 0:
 		_fps_acc += delta

@@ -765,7 +765,11 @@ func _play_combo_plan_fx(a: Piece, b: Piece) -> void:
     var sb: int = int(b.special)
     var is_stripe_a := sa == Piece.Special.STRIPED_H or sa == Piece.Special.STRIPED_V
     var is_stripe_b := sb == Piece.Special.STRIPED_H or sb == Piece.Special.STRIPED_V
-    if sa == Piece.Special.RAINBOW or sb == Piece.Special.RAINBOW:
+    if sa == Piece.Special.RAINBOW and sb == Piece.Special.RAINBOW:
+        # FX2 (2026-12-25): rainbow + rainbow wipes the whole board -- give
+        # it the dedicated full-screen cross-beam flourish.
+        fx.play_event_fx("rainbow_wipe", center, Color.WHITE, 0)
+    elif sa == Piece.Special.RAINBOW or sb == Piece.Special.RAINBOW:
         fx.play_event_fx("rainbow", center, Color.WHITE, 0)
     elif is_stripe_a and is_stripe_b:
         fx.play_event_fx("cross", center, Color.WHITE, 0)
@@ -812,6 +816,10 @@ func _spawn_match_fx(scored_pieces: Array, multiplier: int, combo: int) -> void:
         if vfx != null and vfx.has_method("flash"):
             var warm := Color(1.0, 0.62, 0.25)
             vfx.flash(warm, 0.20 + 0.02 * mini(combo, 4), 5.0)
+    # FX1 (2026-12-25): big-clear colour pulse + board zoom punch for 5+
+    # piece waves. Throttled to one per 400 ms inside fx_pool.
+    if count >= 5 and fx.has_method("spawn_big_pulse"):
+        fx.spawn_big_pulse(count, combo)
     # Floating label only for big matches (4+) or cascades (combo >= 2):
     # keeps the board readable and never lingers (0.35s rise+fade).
     if count >= 4:
@@ -831,3 +839,6 @@ func reset_fx_state() -> void:
         _shake_tween.kill()
     _shake_tween = null
     position = _shake_base
+    var fx = _fx_pool()
+    if fx != null and fx.has_method("cancel_zoom"):
+        fx.cancel_zoom()

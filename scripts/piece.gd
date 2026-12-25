@@ -18,6 +18,15 @@ const OVERLAY_TEXTURES := {
 const RAINBOW_TEXTURE := "res://assets/drawables/candy/candy_rainbow.png"
 const OVERLAY_SHADER := "res://fx/special_overlay.gdshader"
 
+## Hue-separation tints (2026-12-25): two pairs collided in hue inside the
+## same chapter pools (sun/clock both gold, cat/donut both orange-pink).
+## Programmatic modulate tint instead of new PNGs: clock -> cool silver-blue,
+## donut -> vivid magenta-pink. Components > 1.0 are valid (brighten).
+const TYPE_TINTS := {
+	PieceRes.PieceType.CLOCK: Color(0.72, 0.88, 1.12),
+	PieceRes.PieceType.DONUT: Color(1.12, 0.60, 0.98),
+}
+
 @export var _piece_res: PieceRes
 @onready var label_index = $Debug_index
 @onready var texture_rect = $TextureRect
@@ -46,6 +55,8 @@ var _overlay_pulse: Tween = null
 ## Cached base (non-rainbow) texture so a rainbow conversion can be undone
 ## if ever needed and so the overlay mask always matches the candy body.
 var _base_texture: Texture2D = null
+## Per-type hue tint applied on top of the sprite (see TYPE_TINTS).
+var _base_tint := Color.WHITE
 ## Slight token shrink so 27px candy bodies on a 32px cell keep a visible
 ## gap (candy-crush grid read) instead of touching their neighbours.
 const PIECE_SCALE := 1.0
@@ -75,6 +86,10 @@ func _ready():
 	if ResourceLoader.exists(vfx2_path):
 		texture_rect.texture = load(vfx2_path)
 	_base_texture = texture_rect.texture
+	# Hue-separation tint (TYPE_TINTS): applied once here; set_selected
+	# multiplies on top of it so the tint survives selection feedback.
+	_base_tint = TYPE_TINTS.get(int(_piece_res.type), Color.WHITE)
+	texture_rect.modulate = _base_tint
 	# 64px candy art must fit the 32px cell: without EXPAND_IGNORE_SIZE the
 	# Control clamps its minimum size to the texture (64px) and pieces
 	# overlap their neighbours.
@@ -174,7 +189,7 @@ func set_selected(on: bool) -> void:
 	# animation, so it never fights the piece tweener.
 	texture_rect.pivot_offset = texture_rect.size / 2.0
 	var target_scale := Vector2(PIECE_SCALE * 1.1, PIECE_SCALE * 1.1) if on else Vector2(PIECE_SCALE, PIECE_SCALE)
-	var target_mod := Color(1.3, 1.3, 1.35) if on else Color.WHITE
+	var target_mod := _base_tint * Color(1.3, 1.3, 1.35) if on else _base_tint
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(texture_rect, "scale", target_scale, 0.08)
 	tw.tween_property(texture_rect, "modulate", target_mod, 0.08)
