@@ -100,6 +100,53 @@ func _ready():
 	texture_rect.piece = self
 	if special != Special.NONE:
 		_refresh_special_mark()
+	_start_black_hole_fx()
+
+## Black-hole ambience (2026-12-25): slow accretion-disk spin + a periodic
+## "suction" nudge that pulls orthogonal neighbours 3 px toward the hole.
+## Quality-gated via the VisualFx autoload: full quality -> spin + pull,
+## lite -> spin only, off -> nothing (adaptive quality already stepped down
+## for slow devices). Tweens die with the node; the pull checks the grid's
+## action lock so it never fights swap/fall animations.
+var _bh_spin: Tween
+var _bh_pull: Tween
+
+func _start_black_hole_fx() -> void:
+	if int(_piece_res.type) != int(PieceRes.PieceType.BLACK_HOLE):
+		return
+	var vfx := get_node_or_null("/root/VisualFx")
+	var q: int = 2
+	if vfx != null:
+		q = vfx.quality()
+	if q >= 1:
+		_bh_spin = create_tween().set_loops()
+		_bh_spin.tween_property(texture_rect, "rotation_degrees", 360.0, 14.0) \
+			.set_trans(Tween.TRANS_LINEAR)
+	if q >= 2:
+		_bh_pull = create_tween().set_loops()
+		_bh_pull.tween_interval(2.2)
+		_bh_pull.tween_callback(_bh_pull_neighbors)
+
+func _bh_pull_neighbors() -> void:
+	var grid := get_parent()
+	if grid == null or not ("pieces" in grid) or grid.action_locked:
+		return
+	var gsize: int = grid.grid_size_x
+	for dir in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var col: int = (index % gsize) + dir.x
+		var row: int = int(index / gsize) + dir.y
+		if col < 0 or col >= gsize or row < 0:
+			continue
+		var ni: int = row * gsize + col
+		if ni < 0 or ni >= grid.pieces.size():
+			continue
+		var nb = grid.pieces[ni]
+		if nb == null or not is_instance_valid(nb):
+			continue
+		var toward: Vector2 = (position - nb.position).normalized() * 3.0
+		var tw: Tween = nb.create_tween()
+		tw.tween_property(nb, "position", nb.position + toward, 0.18)
+		tw.tween_property(nb, "position", nb.position, 0.22)
 
 ## VFX pass 2: lazy soft blob shadow so pieces read as 3D tokens sitting
 ## in their cell. Created on first use (never during _ready churn), shared

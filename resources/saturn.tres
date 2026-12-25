@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="PieceRes" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://resources/scripts/piece_res.gd" id="1_p2"]
+[ext_resource type="Texture2D" path="res://assets/drawables/pieces2/pieces2_28_saturn.png" id="2_p2"]
+
+[resource]
+script = ExtResource("1_p2")
+sprite = ExtResource("2_p2")
+points = 1
+type = 28
+matches = Array[int]([28])

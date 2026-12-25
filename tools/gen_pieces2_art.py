@@ -1,11 +1,13 @@
-"""Extended-theme sprite generator for 004-match3 (piece types 11-22).
+"""Extended-theme sprite generator for 004-match3 (piece types 11-30).
 
-Generates 64x64 RGBA sprites for the 12 new themes (cute animals, flowers,
+Generates 64x64 RGBA sprites for the extended themes (cute animals, flowers,
 balloons, clocks, marbles, chocolate, desserts, donuts, planets, black hole,
-sun, spinning top) into assets/drawables/pieces2/ using the same analytic
-SDF pipeline as gen_candy_art.py (4x supersampling, candy-juice shading,
-gloss), plus per-type detail masks (eyes, hands, sprinkles, rings) composited
-after gloss so they stay crisp.
+sun, spinning top) plus the nine-planet roster (types 23-30: one base planet
++ eight ring/stripe/hue variants on the same planet sprite base) into
+assets/drawables/pieces2/ using the same analytic SDF pipeline as
+gen_candy_art.py (4x supersampling, candy-juice shading, gloss), plus
+per-type detail masks (eyes, hands, sprinkles, rings) composited after gloss
+so they stay crisp.
 
 Brightness gate (docs/design/pieces_art.md): base sat >= 0.85, val >= 0.95;
 generated sprites must pass mean_sat >= 0.55 (BLACK_HOLE waived on mean_val).
@@ -151,6 +153,36 @@ def shape_planet():
     ring = np.minimum(1.02 - rr, rr - 0.74)
     d = np.maximum(body, ring)
     return _alpha_from_dist(d, sc * 0.62)
+
+
+# ---------------------------------------------------------------------------
+# Nine-planet roster (types 23-30): same planet sprite base as type 19, but
+# each variant varies ring thickness / tilt / squash + hue + surface bands so
+# several planets can sit on the same board and stay distinguishable at 32 px.
+# ---------------------------------------------------------------------------
+def make_planet_shape(r_out: float, r_in: float, tilt_deg: float, squash: float):
+    def fn():
+        x, y, sc = _grid()
+        body = 0.62 - np.hypot(x, y)
+        a = math.radians(tilt_deg)
+        xr = x * math.cos(a) + y * math.sin(a)
+        yr = (-(x * math.sin(a)) + y * math.cos(a)) / squash
+        rr = np.hypot(xr, yr)
+        ring = np.minimum(r_out - rr, rr - r_in)
+        d = np.maximum(body, ring)
+        return _alpha_from_dist(d, sc * 0.62)
+    return fn
+
+
+def make_planet_det(r_out: float, r_in: float, tilt_deg: float, squash: float,
+                    ring_col, bands):
+    """bands: list of (detail_mask, rgb) composited on the body."""
+    def fn(mask):
+        ring = _detail_ring(0.0, 0.0, r_out, r_in, squash=squash, rot_deg=tilt_deg)
+        layers = [(dm, col) for dm, col in bands]
+        layers.append((ring, ring_col))
+        return layers
+    return fn
 
 
 # ---------------------------------------------------------------------------
@@ -382,6 +414,66 @@ PIECES2 = [
      lambda: shape_annulus(0.98, 0.44), _det_black_hole),
     ("pieces2_21_sun.png", 21, 50.0, 0.90, 0.99, shape_sun, _det_sun),
     ("pieces2_22_top.png", 22, 265.0, 0.88, 0.99, shape_top, _det_top),
+    # --- Nine-planet roster (23-30): same planet base, distinct ring
+    #     thickness / tilt / squash + hue + surface bands. Hues are chosen
+    #     against the ch15/ch16 pools (see POOLS) so no two pool members
+    #     collide within 40 deg. ---
+    ("pieces2_23_mercury.png", 23, 265.0, 0.85, 0.99,
+     make_planet_shape(0.98, 0.84, -10.0, 0.30),
+     make_planet_det(0.98, 0.84, -10.0, 0.30, _hex_rgb("#E8D9FF"), [
+         (np.maximum(np.maximum(_detail_circle(-0.25, -0.15, 0.10),
+                                _detail_circle(0.20, 0.10, 0.08)),
+                     _detail_circle(-0.05, 0.30, 0.07)), _hex_rgb("#7A5AAF")),
+     ])),
+    ("pieces2_24_venus.png", 24, 320.0, 0.85, 0.99,
+     make_planet_shape(1.02, 0.78, -45.0, 0.32),
+     make_planet_det(1.02, 0.78, -45.0, 0.32, _hex_rgb("#FFD9F0"), [
+         (_detail_ring(0.0, 0.0, 0.50, 0.38, squash=0.50, rot_deg=-30.0),
+          _hex_rgb("#FFB3E0")),
+         (_detail_ring(0.0, 0.0, 0.28, 0.18, squash=0.50, rot_deg=-30.0) * 0.8,
+          _hex_rgb("#FFFFFF")),
+     ])),
+    ("pieces2_25_earth.png", 25, 130.0, 0.85, 0.99,
+     make_planet_shape(0.96, 0.88, 75.0, 0.28),
+     make_planet_det(0.96, 0.88, 75.0, 0.28, _hex_rgb("#D8FFE0"), [
+         (_detail_ellipse(-0.18, -0.10, 0.22, 0.14, rot_deg=20.0),
+          _hex_rgb("#1F7A38")),
+         (_detail_ellipse(0.22, 0.18, 0.16, 0.10, rot_deg=-15.0),
+          _hex_rgb("#2E9E4F")),
+         (_detail_circle(0.0, -0.42, 0.10), _hex_rgb("#FFFFFF")),
+     ])),
+    ("pieces2_26_mars.png", 26, 0.0, 0.85, 0.99,
+     make_planet_shape(0.98, 0.86, -55.0, 0.30),
+     make_planet_det(0.98, 0.86, -55.0, 0.30, _hex_rgb("#FFD9C9"), [
+         (np.maximum(_detail_circle(-0.20, 0.05, 0.11),
+                     _detail_circle(0.22, -0.12, 0.09)), _hex_rgb("#8A1F1F")),
+         (_detail_circle(0.0, -0.44, 0.09), _hex_rgb("#FFFFFF")),
+     ])),
+    ("pieces2_27_jupiter.png", 27, 40.0, 0.85, 0.99,
+     make_planet_shape(1.04, 0.70, 5.0, 0.36),
+     make_planet_det(1.04, 0.70, 5.0, 0.36, _hex_rgb("#FFF0C9"), [
+         (_detail_ring(0.0, 0.0, 0.52, 0.40, squash=0.85), _hex_rgb("#FF9F1C")),
+         (_detail_ring(0.0, 0.0, 0.30, 0.20, squash=0.85), _hex_rgb("#FFE066")),
+         (_detail_ring(0.0, 0.0, 0.14, 0.08, squash=0.85), _hex_rgb("#C9764A")),
+     ])),
+    ("pieces2_28_saturn.png", 28, 95.0, 0.92, 0.99,
+     make_planet_shape(1.04, 0.72, 20.0, 0.34),
+     make_planet_det(1.04, 0.72, 20.0, 0.34, _hex_rgb("#E4FFB8"), [
+         (_detail_ring(0.0, 0.0, 0.50, 0.38, squash=0.88), _hex_rgb("#7CFF6B")),
+         (_detail_ring(0.0, 0.0, 0.26, 0.16, squash=0.88), _hex_rgb("#3DDC5A")),
+     ])),
+    ("pieces2_29_uranus.png", 29, 170.0, 0.85, 0.99,
+     make_planet_shape(0.96, 0.87, 80.0, 0.26),
+     make_planet_det(0.96, 0.87, 80.0, 0.26, _hex_rgb("#D9FFF4"), [
+         (_detail_ring(0.0, 0.0, 0.48, 0.36, squash=0.88, rot_deg=90.0),
+          _hex_rgb("#B8F4FF")),
+     ])),
+    ("pieces2_30_neptune.png", 30, 215.0, 0.85, 0.99,
+     make_planet_shape(1.02, 0.80, 50.0, 0.34),
+     make_planet_det(1.02, 0.80, 50.0, 0.34, _hex_rgb("#D9E8FF"), [
+         (_detail_ring(0.0, 0.0, 0.46, 0.34, squash=0.88), _hex_rgb("#7CB8FF")),
+         (_detail_circle(0.18, 0.12, 0.08), _hex_rgb("#1A3FA0")),
+     ])),
 ]
 
 # Chapter pools (levels_800.md ch11-16) for the hue-separation gate.
@@ -390,8 +482,8 @@ POOLS = {
     "Clockwork Toys": [14, 22, 15, 11, 16, 13],
     "Chocolate Factory": [16, 18, 17, 9, 15, 12],
     "Playroom Parade": [13, 11, 18, 12, 15, 22],
-    "Cosmic Tour": [19, 21, 20, 14, 15, 10],
-    "Event Horizon": [20, 19, 21, 7, 10, 9],
+    "Cosmic Tour": [19, 25, 26, 20, 21, 30],
+    "Event Horizon": [20, 23, 24, 27, 28, 29],
 }
 
 
@@ -440,9 +532,10 @@ def main():
 
     print("VERIFY:", "PASS" if ok else "FAIL")
 
-    # Preview sheet: 6 x 2 grid, 4x nearest upscale.
+    # Preview sheet: 6 columns x ceil(n/6) rows, 4x nearest upscale.
     cell = SIZE * 4
-    sheet = Image.new("RGBA", (6 * cell, 2 * cell), (26, 24, 38, 255))
+    rows = (len(PIECES2) + 5) // 6
+    sheet = Image.new("RGBA", (6 * cell, rows * cell), (26, 24, 38, 255))
     for idx, (fname, ptype, *_rest) in enumerate(PIECES2):
         im = Image.open(paths[ptype]).convert("RGBA")
         im = im.resize((cell, cell), Image.NEAREST)

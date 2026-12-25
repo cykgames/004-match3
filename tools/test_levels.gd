@@ -100,6 +100,35 @@ func _run_all() -> void:
 		(LevelDefs.get_level(520)["pool"] as Array).has(11))
 	_check("black hole (20) enters pool by chapter 15",
 		(LevelDefs.get_level(720)["pool"] as Array).has(20))
+	# 3a. Nine-planet roster (types 19, 23-30): ch15/16 pools carry >= 3
+	#     distinct planet variants so several planets share a board and stay
+	#     distinguishable; the black hole stays in both pools.
+	var planet_ids := [19, 23, 24, 25, 26, 27, 28, 29, 30]
+	for lvl in [720, 780]:
+		var pv := 0
+		for t in (LevelDefs.get_level(lvl)["pool"] as Array):
+			if planet_ids.has(int(t)):
+				pv += 1
+		_check("ch%d pool has >= 3 planet variants (level %d)" % [
+			LevelDefs.chapter_of(lvl), lvl], pv >= 3)
+	_check("black hole still in ch15/16 pools",
+		(LevelDefs.get_level(720)["pool"] as Array).has(20)
+		and (LevelDefs.get_level(780)["pool"] as Array).has(20))
+	# 3b. All nine planet types have a registered PieceRes in the scene.
+	var game3 = GamePrefab.instantiate()
+	add_child(game3)
+	var grid3 = game3.get_node("CanvasGroup/Grid")
+	var res_types := {}
+	for r in grid3.pieces_resources:
+		res_types[int(r.type)] = true
+	var missing := []
+	for t in planet_ids:
+		if not res_types.has(t):
+			missing.append(t)
+	_check("all 9 planet types registered in pieces_resources",
+		missing.is_empty())
+	game3.queue_free()
+	await get_tree().process_frame
 
 	# 4. Goal / star logic, derived from the definition itself.
 	var d2 := LevelDefs.get_level(2)
@@ -190,7 +219,7 @@ func _run_all() -> void:
 
 	# 5. Integration: sampled levels load with their move budget,
 	#    difficulty and spawn pool; ScoreManager mirrors the HUD.
-	for lvl in [1, 50, 250, 500, 520, 700]:
+	for lvl in [1, 50, 250, 500, 520, 700, 720, 780]:
 		await _check_level_loads(lvl)
 
 	# 6. Clear judgement: fresh level, feed the full goal via the real

@@ -32,6 +32,14 @@
 [ext_resource type="Resource" path="res://resources/black_hole.tres" id="36_blackhole"]
 [ext_resource type="Resource" path="res://resources/sun.tres" id="37_sun"]
 [ext_resource type="Resource" path="res://resources/top.tres" id="38_top"]
+[ext_resource type="Resource" path="res://resources/mercury.tres" id="39_mercury"]
+[ext_resource type="Resource" path="res://resources/venus.tres" id="40_venus"]
+[ext_resource type="Resource" path="res://resources/earth.tres" id="41_earth"]
+[ext_resource type="Resource" path="res://resources/mars.tres" id="42_mars"]
+[ext_resource type="Resource" path="res://resources/jupiter.tres" id="43_jupiter"]
+[ext_resource type="Resource" path="res://resources/saturn.tres" id="44_saturn"]
+[ext_resource type="Resource" path="res://resources/uranus.tres" id="45_uranus"]
+[ext_resource type="Resource" path="res://resources/neptune.tres" id="46_neptune"]
 [ext_resource type="Script" path="res://scripts/piece_group_tweener.gd" id="18_nc1eg"]
 [ext_resource type="Script" path="res://scripts/theme_applier.gd" id="19_tha"]
 [ext_resource type="Script" path="res://scripts/fx_pool.gd" id="20_fx"]
@@ -330,7 +338,7 @@ script = ExtResource("11_rwufq")
 [node name="Grid" type="Node2D" parent="CanvasGroup"]
 position = Vector2(28, 71)
 script = ExtResource("12_yw37i")
-pieces_resources = Array[Resource("res://resources/scripts/piece_res.gd")]([ExtResource("13_rpufc"), ExtResource("14_bk1va"), ExtResource("15_y0xqt"), ExtResource("16_dqxrt"), ExtResource("17_uvfgo"), ExtResource("22_web"), ExtResource("23_skull"), ExtResource("24_toad"), ExtResource("25_candy"), ExtResource("26_bolt"), ExtResource("27_cat"), ExtResource("28_rose"), ExtResource("29_balloon"), ExtResource("30_clock"), ExtResource("31_marble"), ExtResource("32_choc"), ExtResource("33_dessert"), ExtResource("34_donut"), ExtResource("35_planet"), ExtResource("36_blackhole"), ExtResource("37_sun"), ExtResource("38_top")])
+pieces_resources = Array[Resource("res://resources/scripts/piece_res.gd")]([ExtResource("13_rpufc"), ExtResource("14_bk1va"), ExtResource("15_y0xqt"), ExtResource("16_dqxrt"), ExtResource("17_uvfgo"), ExtResource("22_web"), ExtResource("23_skull"), ExtResource("24_toad"), ExtResource("25_candy"), ExtResource("26_bolt"), ExtResource("27_cat"), ExtResource("28_rose"), ExtResource("29_balloon"), ExtResource("30_clock"), ExtResource("31_marble"), ExtResource("32_choc"), ExtResource("33_dessert"), ExtResource("34_donut"), ExtResource("35_planet"), ExtResource("36_blackhole"), ExtResource("37_sun"), ExtResource("38_top"), ExtResource("39_mercury"), ExtResource("40_venus"), ExtResource("41_earth"), ExtResource("42_mars"), ExtResource("43_jupiter"), ExtResource("44_saturn"), ExtResource("45_uranus"), ExtResource("46_neptune")])
 multipliers = Array[int]([1, 2, 5, 5])
 
 [node name="PieceGroupTweener" type="Node2D" parent="CanvasGroup/Grid"]

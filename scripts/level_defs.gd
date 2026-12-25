@@ -26,9 +26,10 @@ extends RefCounted
 ## 4 HAT, 5 PUMPKIN, 6 SPIDE_WEB, 7 SKULL, 8 TOAD, 9 CANDY,
 ## 10 LIGHTNING, 11 CAT, 12 ROSE, 13 BALLOON, 14 CLOCK, 15 MARBLE,
 ## 16 CHOCOLATE, 17 DESSERT, 18 DONUT, 19 PLANET, 20 BLACK_HOLE,
-## 21 SUN, 22 SPINNING_TOP. `pool` lists the type ids that spawn on
-## the board (first `type_count` entries of the chapter pool); collect
-## goals only reference types inside the pool.
+## 21 SUN, 22 SPINNING_TOP, 23 MERCURY, 24 VENUS, 25 EARTH, 26 MARS,
+## 27 JUPITER, 28 SATURN, 29 URANUS, 30 NEPTUNE. `pool` lists the type ids
+## that spawn on the board (first `type_count` entries of the chapter pool);
+## collect goals only reference types inside the pool.
 
 const LEVEL_COUNT := 800
 const AUTHORED_COUNT := 12
@@ -67,8 +68,8 @@ const _CHAPTERS := [
 	{"name": "Clockwork Toys", "k": 5, "pool": [14, 22, 15, 11, 16, 13]},
 	{"name": "Chocolate Factory", "k": 6, "pool": [16, 18, 17, 9, 15, 12]},
 	{"name": "Playroom Parade", "k": 6, "pool": [13, 11, 18, 12, 15, 22]},
-	{"name": "Cosmic Tour", "k": 6, "pool": [19, 21, 20, 14, 15, 10]},
-	{"name": "Event Horizon", "k": 6, "pool": [20, 19, 21, 7, 10, 9]},
+	{"name": "Cosmic Tour", "k": 6, "pool": [19, 25, 26, 20, 21, 30]},
+	{"name": "Event Horizon", "k": 6, "pool": [20, 23, 24, 27, 28, 29]},
 ]
 
 ## Chapters whose first 10 levels ease in with k-1 types.
@@ -434,4 +435,6 @@ static func _type_names() -> Dictionary:
 		6: "Spider Web", 7: "Skull", 8: "Toad", 9: "Candy", 10: "Lightning",
 		11: "Cat", 12: "Rose", 13: "Balloon", 14: "Clock", 15: "Marble",
 		16: "Chocolate", 17: "Dessert", 18: "Donut", 19: "Planet",
-		20: "Black Hole", 21: "Sun", 22: "Top"}
+		20: "Black Hole", 21: "Sun", 22: "Top",
+		23: "Mercury", 24: "Venus", 25: "Earth", 26: "Mars",
+		27: "Jupiter", 28: "Saturn", 29: "Uranus", 30: "Neptune"}
