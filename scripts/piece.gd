@@ -145,6 +145,12 @@ func _bh_pull_neighbors() -> void:
 			continue
 		var toward: Vector2 = (position - nb.position).normalized() * 3.0
 		var tw: Tween = nb.create_tween()
+		# Track the nudge so grid.lock_actions() can cancel it before a
+		# swap/fall moves the piece. The return step below targets the
+		# position captured here; if the piece moves first, that step would
+		# snap it back to this stale cell (the "candy lifted two rows" bug).
+		nb.set_meta("bh_pull_tween", tw)
+		nb.set_meta("bh_pull_home", nb.position)
 		tw.tween_property(nb, "position", nb.position + toward, 0.18)
 		tw.tween_property(nb, "position", nb.position, 0.22)
 

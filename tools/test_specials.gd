@@ -382,5 +382,24 @@ func _run_all() -> void:
 	_check("untinted types stay white", bat_piece._base_tint == Color.WHITE)
 	bat_piece.queue_free()
 
+	# ---- 18. Black-hole suction is cancelled on lock (regression) ---------
+	# The pull's return step targets the neighbour position captured when the
+	# pull started. If the board moves the piece first (swap/fall), that step
+	# would snap it back to the stale cell -- the "candy lifted two rows" bug.
+	# lock_actions() must cancel the pull and restore the piece to its cell.
+	var bp = _grid.pieces[_idx(3, 2)]
+	var bp_home: Vector2 = bp.position
+	var bp_tw: Tween = bp.create_tween()
+	bp_tw.tween_property(bp, "position", bp_home + Vector2(0, 64), 5.0)
+	bp.set_meta("bh_pull_tween", bp_tw)
+	bp.set_meta("bh_pull_home", bp_home)
+	bp.position = bp_home + Vector2(0, 64)  # simulate a 2-row fall mid-pull
+	_grid.lock_actions()
+	_check("black-hole pull cancelled on lock (piece restored to its cell)",
+		bp.position == bp_home)
+	_check("black-hole pull meta cleared on lock",
+		not bp.has_meta("bh_pull_tween") and not bp.has_meta("bh_pull_home"))
+	_grid.unlock_actions()
+
 	# cleanup: cancel any pending score timers before quitting
 	await get_tree().process_frame

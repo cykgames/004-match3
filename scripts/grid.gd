@@ -159,6 +159,26 @@ func _consume_move() -> bool:
 func lock_actions() -> void:
     action_locked = true
     Events.input_locket = true
+    _cancel_black_hole_pulls()
+
+## Cancel in-flight black-hole suction nudges before the board moves. Each
+## pull tween's return step targets the neighbour position captured when the
+## pull started; if a swap/fall moves the piece first, that step snaps it
+## back to the stale cell (visually "lifting" it by the rows it moved). Every
+## board movement goes through lock_actions() first, so cancelling here (and
+## restoring the captured home position) closes the race.
+func _cancel_black_hole_pulls() -> void:
+    for p in pieces:
+        if p == null or not is_instance_valid(p):
+            continue
+        if p.has_meta("bh_pull_tween"):
+            var tw = p.get_meta("bh_pull_tween")
+            if tw != null and tw.is_valid():
+                tw.kill()
+            p.remove_meta("bh_pull_tween")
+        if p.has_meta("bh_pull_home"):
+            p.position = p.get_meta("bh_pull_home")
+            p.remove_meta("bh_pull_home")
 func unlock_actions() -> void:
     action_locked = false
     Events.input_locket = false
