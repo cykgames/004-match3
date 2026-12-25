@@ -1,18 +1,18 @@
 class_name LevelDefs
 extends RefCounted
 
-## Candy-Crush-style level definitions for 004-match3: 500 levels in
-## 10 chapters of 50. Levels 1..12 keep their authored identity
-## (name / moves / type_count / collect) with targets recalibrated
-## against a Monte-Carlo play simulation; levels 13..500 are generated
-## deterministically from the level number (seeded RNG), so the same
-## level always produces the same definition.
+## Candy-Crush-style level definitions for 004-match3: 800 levels in
+## 16 chapters of 50. Levels 1..500 keep their authored/generated
+## identity byte-identical to the 500-level build (chapters 1-10 are
+## frozen); chapters 11-16 add the extended themes (types 11-22) and
+## the new goal kinds (special smith / cascade / chain / burst / bingo /
+## special combo) from docs/design/variations.md.
 ##
-## Each level: a limited number of MOVES, a target SCORE, and COLLECT
-## goals -- clear N pieces of specific types. Clearing requires the
-## score target AND every collect goal within the move budget. Star
-## rating is score-based: 1 star = clear (score >= target), 2/3 stars
-## at higher score thresholds.
+## Each level: a limited number of MOVES, a target SCORE, COLLECT goals
+## (clear N pieces of specific types) and, from chapter 11 on, one
+## SPECIAL goal tracked from per-level stats. Clearing requires the
+## score target (when > 0), every collect goal and the special goal
+## within the move budget. Star rating is score-based.
 ##
 ## Calibration (tools/match3_mc_sim.py, greedy bot, 200 games/K):
 ## score/step P40 was K=3: 278 (cascade-dominated, unstable), K=4:
@@ -24,14 +24,16 @@ extends RefCounted
 ##
 ## Piece types follow PieceRes.PieceType: 1 BAT, 2 CANDLE, 3 GHOST,
 ## 4 HAT, 5 PUMPKIN, 6 SPIDE_WEB, 7 SKULL, 8 TOAD, 9 CANDY,
-## 10 LIGHTNING. `pool` lists the type ids that spawn on the board
-## (first `type_count` entries of the chapter pool); collect goals
-## only reference types inside the pool.
+## 10 LIGHTNING, 11 CAT, 12 ROSE, 13 BALLOON, 14 CLOCK, 15 MARBLE,
+## 16 CHOCOLATE, 17 DESSERT, 18 DONUT, 19 PLANET, 20 BLACK_HOLE,
+## 21 SUN, 22 SPINNING_TOP. `pool` lists the type ids that spawn on
+## the board (first `type_count` entries of the chapter pool); collect
+## goals only reference types inside the pool.
 
-const LEVEL_COUNT := 500
+const LEVEL_COUNT := 800
 const AUTHORED_COUNT := 12
 const CHAPTER_SIZE := 50
-const CHAPTER_COUNT := 10
+const CHAPTER_COUNT := 16
 
 ## Score/step rates by type_count (human-adjusted, see header).
 const _RATE := {3: 45.0, 4: 24.0, 5: 9.5, 6: 5.5}
@@ -40,8 +42,16 @@ const _COLLECT_RATE := {3: 10.0, 4: 2.25, 5: 1.1, 6: 0.75}
 ## Collect count factor by number of simultaneous goals.
 const _GOAL_FACTOR := {1: 0.45, 2: 0.35, 3: 0.28}
 
-## Chapter table: name, dominant type_count, spawn pool (ordered;
-## a level spawns the first `type_count` entries).
+## Special-goal calibration (docs/design/variations.md G1-G6):
+## per-move rates by type_count.
+const _SPECIALS_PER_MOVE := {3: 1.2, 4: 0.8, 5: 0.5, 6: 0.25}
+const _CASCADE_Q := {3: 0.90, 4: 0.75, 5: 0.55, 6: 0.40}
+const _CHAIN_C := {3: 0.60, 4: 0.35, 5: 0.20, 6: 0.12}
+const _BURST_F := {3: 2.0, 4: 2.2, 5: 2.5, 6: 2.5}
+const _BINGO_F := {3: 0.28, 4: 0.25, 5: 0.22, 6: 0.20}
+
+## Chapter table: name / k / pool. Chapters 1-10 frozen (byte-identical
+## defs); 11-16 use the extended themes (types 11-22).
 const _CHAPTERS := [
 	{"name": "Whispering Hollow", "k": 3, "pool": [1, 2, 3, 4, 5, 6]},
 	{"name": "Candlelit Path", "k": 4, "pool": [1, 2, 3, 4, 5, 6]},
@@ -53,7 +63,16 @@ const _CHAPTERS := [
 	{"name": "Skull Graveyard", "k": 6, "pool": [7, 6, 3, 1, 2, 5]},
 	{"name": "Candy Crypt", "k": 6, "pool": [9, 7, 6, 3, 1, 2]},
 	{"name": "Midnight Finale", "k": 6, "pool": [10, 9, 7, 8, 6, 3]},
+	{"name": "Sugar Garden", "k": 5, "pool": [12, 11, 17, 18, 13, 9]},
+	{"name": "Clockwork Toys", "k": 5, "pool": [14, 22, 15, 11, 16, 13]},
+	{"name": "Chocolate Factory", "k": 6, "pool": [16, 18, 17, 9, 15, 12]},
+	{"name": "Playroom Parade", "k": 6, "pool": [13, 11, 18, 12, 15, 22]},
+	{"name": "Cosmic Tour", "k": 6, "pool": [19, 21, 20, 14, 15, 10]},
+	{"name": "Event Horizon", "k": 6, "pool": [20, 19, 21, 7, 10, 9]},
 ]
+
+## Chapters whose first 10 levels ease in with k-1 types.
+const _EASE_IN_CHAPTERS := [2, 4, 7, 11, 12, 13, 14, 15]
 
 ## Authored levels 1..12: identity only (name / moves / type_count /
 ## collect). Targets and stars are derived by the same formula as
@@ -74,7 +93,7 @@ static func _authored() -> Array:
 		{"name": "Spooky Finale", "moves": 28, "type_count": 5, "collect": {1: 18, 3: 18, 5: 18}},
 	]
 
-## 1-based chapter (1..10) for a level number.
+## 1-based chapter (1..16) for a level number.
 static func chapter_of(level: int) -> int:
 	return clampi((maxi(1, level) - 1) / CHAPTER_SIZE + 1, 1, CHAPTER_COUNT)
 
@@ -118,6 +137,7 @@ static func _authored_level(n: int) -> Dictionary:
 		"pool": pool,
 		"stars": stars,
 		"chapter": 1,
+		"special_goal": {},
 	}
 
 static func _generated_level(n: int) -> Dictionary:
@@ -126,11 +146,15 @@ static func _generated_level(n: int) -> Dictionary:
 	var ch: Dictionary = _CHAPTERS[chapter - 1]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1000003 * n + 17
-	# type_count: chapters 2/4/7 ease in with the previous K for the
-	# first 10 levels; every other level uses the chapter K.
+	# type_count: ease-in chapters use k-1 for the first 10 levels.
 	var k := int(ch["k"])
-	if idx <= 10 and chapter in [2, 4, 7]:
+	if idx <= 10 and chapter in _EASE_IN_CHAPTERS:
 		k -= 1
+	# Economy rule (variations.md): special-goal chapters drop k to 5
+	# when the goal is smith / chain / combo at k=6.
+	var special_kind := _special_kind(chapter, idx)
+	if k == 6 and special_kind in ["smith", "chain", "combo"]:
+		k = 5
 	var pool: Array = (ch["pool"] as Array).slice(0, k)
 	# Moves: chapter base, chapter-end boss +4, breather -2, jitter +-1.
 	var moves := 20 + mini(6, chapter - 1)
@@ -141,6 +165,15 @@ static func _generated_level(n: int) -> Dictionary:
 	moves += rng.randi_range(-1, 1)
 	moves = clampi(moves, 18, 32)
 	var stars := _targets(moves, k, chapter)
+	# Chapters 13-16 are score-free: stars come from a nominal score so
+	# the special goals carry the level (variations.md G7).
+	var target := int(stars[0])
+	if chapter >= 13:
+		var coeff := 0.85 + 0.03 * float(chapter - 1)
+		var nominal := int(round(float(moves) * float(_RATE[k]) * coeff / 10.0)) * 10
+		stars = [0, int(round(float(nominal) * 0.5 / 10.0)) * 10,
+			int(round(float(nominal) * 0.85 / 10.0)) * 10]
+		target = 0
 	# Collect goals: count grows with chapter; types seeded from pool.
 	var n_goals := _goal_count(chapter, idx)
 	var collect := {}
@@ -156,16 +189,74 @@ static func _generated_level(n: int) -> Dictionary:
 		for t in shuffled.slice(0, n_goals):
 			var count := int(round(float(moves) * float(_COLLECT_RATE[k]) * factor))
 			collect[int(t)] = clampi(count, 3, maxi(3, cap))
+	var special_goal := _special_goal_def(special_kind, moves, k, idx)
 	return {
 		"name": "%s %d" % [str(ch["name"]), idx],
 		"moves": moves,
-		"target_score": int(stars[0]),
+		"target_score": target,
 		"collect": collect,
 		"type_count": k,
 		"pool": pool,
 		"stars": stars,
 		"chapter": chapter,
+		"special_goal": special_goal,
 	}
+
+## Which special goal (if any) a chapter-11+ level carries.
+static func _special_kind(chapter: int, idx: int) -> String:
+	match chapter:
+		11:
+			return "bingo" if idx >= 20 else ""
+		12:
+			return "cascade" if idx >= 15 else ""
+		13:
+			if idx >= 35:
+				return "chain"
+			return "smith" if idx >= 15 else ""
+		14:
+			if idx >= 35:
+				return "combo"
+			return "burst" if idx >= 15 else ""
+		15:
+			if idx >= 45:
+				return "bingo"
+			if idx >= 35:
+				return "smith"
+			return "cascade" if idx >= 15 else ""
+		16:
+			if idx == 50:
+				return "bingo"
+			if idx >= 40:
+				return "combo"
+			if idx >= 25:
+				return "burst"
+			return "chain" if idx >= 10 else ""
+	return ""
+
+## Count for a special goal, calibrated per variations.md G1-G6.
+static func _special_goal_def(kind: String, moves: int, k: int, idx: int) -> Dictionary:
+	if kind == "":
+		return {}
+	var count := 0
+	match kind:
+		"smith":
+			count = int(round(float(moves) * float(_SPECIALS_PER_MOVE[k]) * 0.55))
+			count = maxi(2, count)
+		"cascade":
+			count = int(round(float(moves) * float(_CASCADE_Q[k]) * 0.55))
+			count = maxi(2, count)
+		"chain":
+			count = int(round(float(moves) * float(_CHAIN_C[k]) * 0.75))
+			count = maxi(2, count)
+		"burst":
+			count = int(round(float(_RATE[k]) * float(_BURST_F[k]) * 0.8 / 5.0)) * 5
+			count = maxi(10, count)
+		"bingo":
+			count = int(round(float(moves) * float(_COLLECT_RATE[k]) * float(_BINGO_F[k])))
+			count = maxi(2, count)
+		"combo":
+			count = 2 if idx >= 40 else 1
+	return {"kind": kind, "count": count}
 
 ## How many simultaneous collect goals a generated level carries.
 static func _goal_count(chapter: int, idx: int) -> int:
@@ -176,6 +267,14 @@ static func _goal_count(chapter: int, idx: int) -> int:
 	if chapter == 4:
 		return 2
 	if chapter <= 7:
+		return 3 if idx >= 30 else 2
+	if chapter <= 10:
+		return 3 if idx >= 15 else 2
+	if chapter == 11:
+		return 2 if idx >= 20 else 1
+	if chapter == 12:
+		return 2
+	if chapter <= 14:
 		return 3 if idx >= 30 else 2
 	return 3 if idx >= 15 else 2
 
@@ -188,21 +287,128 @@ static func star_count(def: Dictionary, score: int) -> int:
 			count += 1
 	return count
 
-## True when the score target and every collect goal are met.
-## `collected` maps piece_type -> count cleared this level.
-static func is_goal_met(def: Dictionary, score: int, collected: Dictionary) -> bool:
-	if score < int(def.get("target_score", 0)):
+## True when the score target (when > 0), every collect goal and the
+## special goal are met. `collected` maps piece_type -> count cleared
+## this level; `stats` carries the per-level goal stats (specials
+## created, cascade moves, chain specials, best move score, special
+## combos) -- empty stats simply skip special-goal checks.
+static func is_goal_met(def: Dictionary, score: int, collected: Dictionary,
+		stats: Dictionary = {}) -> bool:
+	if int(def.get("target_score", 0)) > 0 and score < int(def["target_score"]):
 		return false
 	for t in def.get("collect", {}):
 		if int(collected.get(t, 0)) < int(def["collect"][t]):
 			return false
+	var sg: Dictionary = def.get("special_goal", {})
+	if not sg.is_empty():
+		if not _special_goal_met(sg, stats):
+			return false
 	return true
 
-## Human-readable goal line, e.g. "Score 400 + Ghost x8".
-static func goal_text(def: Dictionary) -> String:
-	var parts := ["Score %d" % int(def.get("target_score", 0))]
-	var names := {1: "Bat", 2: "Candle", 3: "Ghost", 4: "Hat", 5: "Pumpkin",
-		6: "Spider Web", 7: "Skull", 8: "Toad", 9: "Candy", 10: "Lightning"}
+static func _special_goal_met(sg: Dictionary, stats: Dictionary) -> bool:
+	var need := int(sg.get("count", 0))
+	match str(sg.get("kind", "")):
+		"smith":
+			return int(stats.get("specials_created", 0)) >= need
+		"cascade":
+			return int(stats.get("cascade_moves", 0)) >= need
+		"chain":
+			return int(stats.get("chain_specials", 0)) >= need
+		"burst":
+			return int(stats.get("best_move_score", 0)) >= need
+		"bingo":
+			var counts: Dictionary = stats.get("type_counts", {})
+			var pool: Array = stats.get("pool", [])
+			for t in pool:
+				if int(counts.get(t, 0)) < need:
+					return false
+			return true
+		"combo":
+			return int(stats.get("special_combos", 0)) >= need
+	return true
+
+## Human-readable goal line, e.g. "Score 400 + Ghost x8 + Smith x6".
+static func goal_text(def: Dictionary, stats: Dictionary = {}) -> String:
+	var parts := []
+	if int(def.get("target_score", 0)) > 0:
+		parts.append("Score %d" % int(def["target_score"]))
+	var names := _type_names()
 	for t in def.get("collect", {}):
 		parts.append("%s x%d" % [str(names.get(t, "Piece %d" % t)), int(def["collect"][t])])
+	var sg: Dictionary = def.get("special_goal", {})
+	if not sg.is_empty():
+		parts.append(_special_goal_text(sg, stats))
+	if parts.is_empty():
+		parts.append("Clear!")
 	return " + ".join(parts)
+
+static func _special_goal_text(sg: Dictionary, stats: Dictionary) -> String:
+	var need := int(sg.get("count", 0))
+	match str(sg.get("kind", "")):
+		"smith":
+			return "Smith %d/%d" % [int(stats.get("specials_created", 0)), need]
+		"cascade":
+			return "Cascade %d/%d" % [int(stats.get("cascade_moves", 0)), need]
+		"chain":
+			return "Chain %d/%d" % [int(stats.get("chain_specials", 0)), need]
+		"burst":
+			return "Burst %d/%d" % [int(stats.get("best_move_score", 0)), need]
+		"bingo":
+			var counts: Dictionary = stats.get("type_counts", {})
+			var pool: Array = stats.get("pool", [])
+			var min_c := 999999
+			for t in pool:
+				min_c = mini(min_c, int(counts.get(t, 0)))
+			return "Bingo %d/%d" % [mini(min_c, need), need]
+		"combo":
+			return "Combo %d/%d" % [int(stats.get("special_combos", 0)), need]
+	return "Goal"
+
+## 0..1 completion fraction for the HUD progress bar: score target
+## (when > 0) plus collect goals plus the special goal, averaged.
+static func goal_progress(def: Dictionary, score: int, collected: Dictionary,
+		stats: Dictionary = {}) -> float:
+	var fracs: Array = []
+	var target := int(def.get("target_score", 0))
+	if target > 0:
+		fracs.append(clampf(float(score) / float(target), 0.0, 1.0))
+	for t in def.get("collect", {}):
+		fracs.append(clampf(float(int(collected.get(t, 0))) / float(maxi(1, int(def["collect"][t]))), 0.0, 1.0))
+	var sg: Dictionary = def.get("special_goal", {})
+	if not sg.is_empty():
+		fracs.append(_special_goal_progress(sg, stats))
+	if fracs.is_empty():
+		return 0.0
+	var sum := 0.0
+	for f in fracs:
+		sum += float(f)
+	return sum / float(fracs.size())
+
+static func _special_goal_progress(sg: Dictionary, stats: Dictionary) -> float:
+	var need := maxi(1, int(sg.get("count", 0)))
+	match str(sg.get("kind", "")):
+		"smith":
+			return clampf(float(int(stats.get("specials_created", 0))) / float(need), 0.0, 1.0)
+		"cascade":
+			return clampf(float(int(stats.get("cascade_moves", 0))) / float(need), 0.0, 1.0)
+		"chain":
+			return clampf(float(int(stats.get("chain_specials", 0))) / float(need), 0.0, 1.0)
+		"burst":
+			return clampf(float(int(stats.get("best_move_score", 0))) / float(need), 0.0, 1.0)
+		"bingo":
+			var counts: Dictionary = stats.get("type_counts", {})
+			var pool: Array = stats.get("pool", [])
+			var min_c := 999999
+			for t in pool:
+				min_c = mini(min_c, int(counts.get(t, 0)))
+			return clampf(float(mini(min_c, need)) / float(need), 0.0, 1.0)
+		"combo":
+			return clampf(float(int(stats.get("special_combos", 0))) / float(need), 0.0, 1.0)
+	return 0.0
+
+static func _type_names() -> Dictionary:
+	return {1: "Bat", 2: "Candle", 3: "Ghost", 4: "Hat", 5: "Pumpkin",
+		6: "Spider Web", 7: "Skull", 8: "Toad", 9: "Candy", 10: "Lightning",
+		11: "Cat", 12: "Rose", 13: "Balloon", 14: "Clock", 15: "Marble",
+		16: "Chocolate", 17: "Dessert", 18: "Donut", 19: "Planet",
+		20: "Black Hole", 21: "Sun", 22: "Top"}

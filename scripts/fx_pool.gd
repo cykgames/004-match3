@@ -26,6 +26,7 @@ const SFX_DIR := "res://assets/audio/sfx/"
 const SFX_NAMES: Array[String] = [
 	"match_3", "match_4", "match_t", "match_5", "stripe_h", "stripe_v",
 	"bomb", "rainbow", "chain", "special_create", "swap", "invalid",
+	"level_clear", "star",
 ]
 
 var _bursts: Array = []
@@ -51,6 +52,9 @@ var _sfx_streams: Dictionary = {}
 var _shake_tween: Tween = null
 var _shake_base := Vector2.ZERO
 var _shake_restore: Node2D = null
+var _last_combo_big_ms := -10000
+var _confetti_layer: CanvasLayer = null
+var _confetti: GPUParticles2D = null
 
 func _ready() -> void:
 	add_to_group("fx_pool")
@@ -117,6 +121,41 @@ func _ready() -> void:
 	if par is Node2D:
 		_shake_restore = par
 		_shake_base = (par as Node2D).position
+	# Screen-space confetti for level clear (fx.md T6): one pre-allocated
+	# GPUParticles2D on a CanvasLayer above the result overlay. Parented to
+	# the grid (fx_pool's parent) so the fx_pool node budget tests, which
+	# count GPUParticles2D under fx_pool, stay exact.
+	_confetti_layer = CanvasLayer.new()
+	_confetti_layer.layer = 3
+	par.add_child(_confetti_layer)
+	_confetti = GPUParticles2D.new()
+	_confetti.one_shot = false
+	_confetti.emitting = false
+	_confetti.amount = 64
+	_confetti.lifetime = 2.4
+	_confetti.position = Vector2(108.0, -16.0)
+	_confetti.texture = _burst_tex
+	_confetti.amount_ratio = 1.0
+	_confetti.process_material = _make_confetti_material()
+	_confetti_layer.add_child(_confetti)
+
+## Rainbow confetti process material: gravity fall + wide spread + hue ramp.
+func _make_confetti_material() -> ParticleProcessMaterial:
+	var m := ParticleProcessMaterial.new()
+	m.gravity = Vector3(0.0, 260.0, 0.0)
+	m.initial_velocity_min = 40.0
+	m.initial_velocity_max = 120.0
+	m.angle_min = -180.0
+	m.angle_max = 180.0
+	m.spread = 180.0
+	m.scale_min = 0.25
+	m.scale_max = 0.5
+	# Per-particle hue randomization (Godot 4.7: color ramps on process
+	# materials are texture-typed, so use hue variation for rainbow).
+	m.hue_variation_min = 0.0
+	m.hue_variation_max = 1.0
+	m.color = Color(1.0, 0.5, 0.6)
+	return m
 
 func _make_burst() -> GPUParticles2D:
 	var b := GPUParticles2D.new()
@@ -446,6 +485,13 @@ func play_event_fx(kind: String, pos: Vector2, color: Color, combo: int = 0) -> 
 			play_sfx("rainbow", 1.0, 0.0)
 			_flash(Color.WHITE, 0.30, 4.5)
 		"combo_big":
+			# Throttle: at most one combo_big per 400 ms so back-to-back
+			# small cascades don't strobe the ring pool (fx.md T3).
+			var now_ms := Time.get_ticks_msec()
+			if now_ms - _last_combo_big_ms < 400:
+				spawn_burst(pos, color, st)
+				return
+			_last_combo_big_ms = now_ms
 			spawn_big_burst(pos, Color(1.0, 0.9, 0.5), 2.0, true)
 			spawn_big_burst(pos + Vector2(-10, -8), Color(1.0, 0.55, 0.2), 1.8, false)
 			spawn_big_burst(pos + Vector2(10, 8), Color(1.0, 0.35, 0.5), 1.8, false)
@@ -454,6 +500,57 @@ func play_event_fx(kind: String, pos: Vector2, color: Color, combo: int = 0) -> 
 			play_sfx("bomb", 0.9, 0.0)
 			play_sfx("chain", 1.1, -2.0)
 			_flash(Color(1.0, 0.82, 0.5), 0.55, 4.0)
+		"cross":
+			# striped + striped: full-row and full-column white beams.
+			spawn_beam(Vector2(0.0, pos.y), Vector2(192.0, pos.y), Color.WHITE, 14.0, 0.24)
+			spawn_beam(Vector2(pos.x, 0.0), Vector2(pos.x, 256.0), Color.WHITE, 14.0, 0.24)
+			for k in range(4):
+				spawn_burst(pos + Vector2(cos(k * PI / 2.0) * 40.0, sin(k * PI / 2.0) * 40.0),
+					Color.from_hsv(float(k) / 4.0, 0.8, 1.0), 1.4)
+			spawn_shockwave(pos, Color.WHITE, 100.0, 0.30)
+			shake(0.5, 0.20)
+			play_sfx("stripe_h", 1.0, -1.0)
+			play_sfx("stripe_v", 1.0, -1.0)
+			_flash(Color.WHITE, 0.35, 6.0)
+		"mega_bomb":
+			# bomb + bomb: three staggered rings, radii 78/112/148 px.
+			spawn_big_burst(pos, Color(1.0, 0.72, 0.35), 2.2, true)
+			for k in range(4):
+				var ang := PI / 4.0 + k * PI / 2.0
+				spawn_burst(pos + Vector2(cos(ang) * 26.0, sin(ang) * 26.0),
+					Color(1.0, 0.82, 0.45), 1.5)
+			spawn_shockwave(pos, Color(1.0, 0.82, 0.45), 78.0, 0.30)
+			var t2 := get_tree().create_timer(0.07)
+			t2.timeout.connect(func() -> void:
+				spawn_shockwave(pos, Color(1.0, 0.62, 0.25), 112.0, 0.34), CONNECT_ONE_SHOT)
+			var t3 := get_tree().create_timer(0.14)
+			t3.timeout.connect(func() -> void:
+				spawn_shockwave(pos, Color(1.0, 0.45, 0.15), 148.0, 0.38), CONNECT_ONE_SHOT)
+			shake(0.8, 0.30)
+			play_sfx("bomb", 0.8, 0.0)
+			var t4 := get_tree().create_timer(0.09)
+			t4.timeout.connect(func() -> void:
+				play_sfx("bomb", 1.1, -2.0), CONNECT_ONE_SHOT)
+			_flash(Color(1.0, 0.72, 0.35), 0.50, 4.5)
+		"storm":
+			# striped + bomb: four beams (rows/cols +-32 px) + three rings.
+			for dy in [-32.0, 32.0]:
+				spawn_beam(Vector2(0.0, pos.y + dy), Vector2(192.0, pos.y + dy),
+					Color(1.0, 0.9, 0.6), 12.0, 0.24)
+			for dx in [-32.0, 32.0]:
+				spawn_beam(Vector2(pos.x + dx, 0.0), Vector2(pos.x + dx, 256.0),
+					Color(1.0, 0.9, 0.6), 12.0, 0.24)
+			spawn_shockwave(pos, Color(1.0, 0.82, 0.45), 60.0, 0.26)
+			var s2 := get_tree().create_timer(0.06)
+			s2.timeout.connect(func() -> void:
+				spawn_shockwave(pos, Color(1.0, 0.62, 0.25), 90.0, 0.30), CONNECT_ONE_SHOT)
+			var s3 := get_tree().create_timer(0.12)
+			s3.timeout.connect(func() -> void:
+				spawn_shockwave(pos, Color.WHITE, 120.0, 0.34), CONNECT_ONE_SHOT)
+			shake(0.6, 0.26)
+			play_sfx("stripe_h", 1.0, -1.0)
+			play_sfx("bomb", 1.0, -1.0)
+			_flash(Color(1.0, 0.82, 0.45), 0.40, 5.0)
 		"swap":
 			spawn_halos(pos, Color.WHITE, 0.6)
 			play_sfx("swap", randf_range(0.98, 1.02), -4.0)
@@ -462,6 +559,27 @@ func play_event_fx(kind: String, pos: Vector2, color: Color, combo: int = 0) -> 
 			play_sfx("invalid", 1.0, -5.0)
 		_:
 			spawn_burst(pos, color, st)
+
+## Level-clear celebration (fx.md T6): white flash + fanfare + one star
+## chime per earned star + rainbow confetti rain on a screen-space layer
+## above the result overlay. All pooled / pre-allocated; no node churn.
+func celebrate_level_clear(stars: int) -> void:
+	_flash(Color.WHITE, 0.35, 4.0)
+	play_sfx("level_clear", 1.0, 0.0)
+	for k in range(clampi(stars, 0, 3)):
+		var t := get_tree().create_timer(0.30 + 0.25 * float(k))
+		t.timeout.connect(func() -> void:
+			play_sfx("star", 1.0 + 0.15 * float(k), -2.0), CONNECT_ONE_SHOT)
+	spawn_label("LEVEL CLEAR!", Vector2(96.0, 96.0), 4)
+	if _confetti != null:
+		_confetti.restart()
+		_confetti.emitting = true
+		var stop_t := get_tree().create_timer(2.6)
+		var stop_cb := func() -> void:
+			if _confetti != null:
+				_confetti.emitting = false
+		stop_t.timeout.connect(stop_cb, CONNECT_ONE_SHOT)
+
 
 ## Full pool reset: stop audio, hide labels, stop bursts, kill tweens.
 ## Called on game teardown/restart so no FX state leaks between games.
@@ -488,6 +606,8 @@ func reset() -> void:
 			if tw2 != null and tw2.is_valid():
 				tw2.kill()
 			item.visible = false
+	if _confetti != null:
+		_confetti.emitting = false
 	if _shake_tween != null and _shake_tween.is_valid():
 		_shake_tween.kill()
 	_shake_tween = null

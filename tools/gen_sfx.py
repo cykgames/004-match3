@@ -346,6 +346,46 @@ def v_invalid(rng: np.random.Generator) -> np.ndarray:
     return pan_stereo(sig, 0.0)
 
 
+def v_level_clear(rng: np.random.Generator) -> np.ndarray:
+    """0.9 s triumphant level-clear fanfare: rising major arpeggio + sparkle."""
+    dur = 0.9
+    out = np.zeros(int(round(dur * SR)))
+    # C5 E5 G5 C6 arpeggio, bell-ish partials, staggered.
+    notes = (523.25, 659.25, 783.99, 1046.50)
+    for i, f in enumerate(notes):
+        start = i * 0.11
+        d = min(dur - start, 0.55)
+        tone = (sine_sweep(d, f, f) * env_exp(d, 0.16, 0.004)
+                + sine_sweep(d, f * 2.0, f * 2.0) * env_exp(d, 0.07, 0.002) * 0.30)
+        tone = sat(tone, 1.2)
+        mix_at(out, tone, start, 0.62)
+    # Final chord shimmer.
+    for f in (1046.50, 1318.51, 1567.98):
+        d = 0.45
+        tone = sine_sweep(d, f, f) * env_exp(d, 0.13, 0.003) * 0.22
+        mix_at(out, tone, 0.44, 1.0)
+    sh = fft_filter(noise(dur, rng), lo=5000.0, hi=14000.0) * env_exp(dur, 0.10, 0.004)
+    out += sh * 0.16
+    return pan_stereo(reverb_tail(out, dur, taps=(0.031, 0.047, 0.071), decay=0.30), 0.0)
+
+
+def v_star(rng: np.random.Generator) -> np.ndarray:
+    """0.30 s single star chime (higher, brighter than special_create)."""
+    dur = 0.30
+    out = np.zeros(int(round(dur * SR)))
+    base = 1760.0  # A6
+    partials = ((1.0, 1.00, 0.10), (2.02, 0.38, 0.06), (3.05, 0.18, 0.035))
+    for mult, amp, tau in partials:
+        d = min(dur, tau * 6.0 + 0.02)
+        tone = sine_sweep(d, base * mult, base * mult) * env_exp(d, tau, 0.002) * amp
+        mix_at(out, tone, 0.0, 1.0)
+    ping = sine_sweep(0.08, base * 1.5, base * 1.5) * env_exp(0.08, 0.025, 0.002) * 0.25
+    mix_at(out, ping, 0.06, 1.0)
+    sh = fft_filter(noise(dur, rng), lo=7000.0, hi=16000.0) * env_exp(dur, 0.05, 0.003)
+    out += sh * 0.18
+    return pan_stereo(reverb_tail(out, dur, taps=(0.029, 0.049, 0.073), decay=0.26), 0.0)
+
+
 VOICES = {
     "match_3": (v_match_3, 0.18),
     "match_4": (v_match_4, 0.35),
@@ -359,6 +399,8 @@ VOICES = {
     "special_create": (v_special_create, 0.40),
     "swap": (v_swap, 0.12),
     "invalid": (v_invalid, 0.15),
+    "level_clear": (v_level_clear, 0.90),
+    "star": (v_star, 0.30),
 }
 
 

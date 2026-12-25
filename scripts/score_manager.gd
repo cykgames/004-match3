@@ -1,9 +1,15 @@
 extends Node2D
 
 ## Candy-Crush level manager: owns the current LevelDefs definition,
-## tracks score / collect progress / remaining moves, drives the HUD
-## (progress bar = score toward target, Moves + Goal labels) and judges
-## clear/fail when the grid reports match_resolution_finished.
+## tracks score / collect progress / remaining moves / per-level goal
+## stats, drives the HUD (progress bar = goal completion, Moves + Goal
+## labels) and judges clear/fail when the grid reports
+## match_resolution_finished.
+##
+## Goal stats (docs/design/variations.md): specials_created, cascade_moves
+## (moves whose cascade reached depth >= 2), chain_specials (specials
+## fired by chain expansion), best_move_score (highest single-move
+## score), special_combos (special+special swaps).
 ##
 ## lose_level() is kept verbatim as a legacy path (pinned by
 ## tools/test_core.gd #11); gameplay no longer calls it -- levels end
@@ -21,9 +27,9 @@ var _level_score: int = 0
 var _collected: Dictionary = {}
 var _moves_left: int = 0
 var _level_active: bool = false
-
-const _TYPE_NAMES := {1: "Bat", 2: "Candle", 3: "Ghost", 4: "Hat", 5: "Pumpkin",
-	6: "Spider Web", 7: "Skull", 8: "Toad", 9: "Candy", 10: "Lightning"}
+var _stats: Dictionary = {}
+var _move_score: int = 0
+var _move_combo_max: int = 0
 
 
 func _ready():
@@ -33,6 +39,16 @@ func _ready():
 	Events.match_resolution_finished.connect(self.on_match_resolution_finished)
 	if Events.has_signal("level_changed"):
 		Events.level_changed.connect(self._start_level)
+	if Events.has_signal("special_created"):
+		Events.special_created.connect(self._on_special_created)
+	if Events.has_signal("chain_reacted"):
+		Events.chain_reacted.connect(self._on_chain_reacted)
+	if Events.has_signal("special_combo"):
+		Events.special_combo.connect(self._on_special_combo)
+	if Events.has_signal("combo_changed"):
+		Events.combo_changed.connect(self._on_combo_changed)
+	if Events.has_signal("combo_ended"):
+		Events.combo_ended.connect(self._on_combo_ended)
 
 
 ## Begin a level from its definition. Ignores level < 1 (legacy
@@ -45,6 +61,17 @@ func _start_level(lvl: int) -> void:
 	_collected = {}
 	_moves_left = int(_def.get("moves", 20))
 	_level_active = true
+	_move_score = 0
+	_move_combo_max = 0
+	_stats = {
+		"specials_created": 0,
+		"cascade_moves": 0,
+		"chain_specials": 0,
+		"best_move_score": 0,
+		"special_combos": 0,
+		"type_counts": {},
+		"pool": (_def.get("pool", []) as Array).duplicate(),
+	}
 	Events.current_score = 0
 	if score != null:
 		score.text = "0"
@@ -59,6 +86,7 @@ func _start_level(lvl: int) -> void:
 
 func on_piece_scored(amount):
 	_level_score += amount
+	_move_score += amount
 	Events.current_score = _level_score
 	if score != null:
 		score.add_score(amount)
@@ -68,22 +96,56 @@ func on_piece_scored(amount):
 func on_piece_type_matched(counts: Dictionary) -> void:
 	for t in counts:
 		_collected[t] = int(_collected.get(t, 0)) + int(counts[t])
+		var tc: Dictionary = _stats.get("type_counts", {})
+		tc[t] = int(tc.get(t, 0)) + int(counts[t])
+		_stats["type_counts"] = tc
 	_update_goal_label()
 
 
 func on_move_used(remaining: int) -> void:
 	_moves_left = remaining
+	if _move_score > int(_stats.get("best_move_score", 0)):
+		_stats["best_move_score"] = _move_score
+	_move_score = 0
 	_update_moves_label()
 	if button != null:
 		button.disabled = _moves_left <= 0
 
 
-## End-of-cascade judgement: clear when score + collect goals are met,
-## fail when the move budget is spent without meeting them.
+func _on_special_created(_kind: int, _piece_type: int) -> void:
+	_stats["specials_created"] = int(_stats.get("specials_created", 0)) + 1
+	_update_goal_label()
+
+
+func _on_chain_reacted(count: int, _max_wave: int) -> void:
+	_stats["chain_specials"] = int(_stats.get("chain_specials", 0)) + count
+	_update_goal_label()
+
+
+func _on_special_combo(_kind_a: int, _kind_b: int) -> void:
+	_stats["special_combos"] = int(_stats.get("special_combos", 0)) + 1
+	_update_goal_label()
+
+
+## combo_changed carries the 0-based wave index; depth >= 2 means the
+## value reached >= 1. combo_ended closes the move's cascade window.
+func _on_combo_changed(value: int) -> void:
+	_move_combo_max = maxi(_move_combo_max, int(value))
+
+
+func _on_combo_ended(_amount: int) -> void:
+	if _move_combo_max >= 1:
+		_stats["cascade_moves"] = int(_stats.get("cascade_moves", 0)) + 1
+	_move_combo_max = 0
+	_update_goal_label()
+
+
+## End-of-cascade judgement: clear when score + collect + special goals
+## are met, fail when the move budget is spent without meeting them.
 func on_match_resolution_finished() -> void:
 	if not _level_active or _def.is_empty():
 		return
-	if LevelDefs.is_goal_met(_def, _level_score, _collected):
+	if LevelDefs.is_goal_met(_def, _level_score, _collected, _stats):
 		_level_active = false
 		Events.level_cleared.emit(Events.current_level,
 			LevelDefs.star_count(_def, _level_score), _level_score)
@@ -95,8 +157,8 @@ func on_match_resolution_finished() -> void:
 func _update_progress() -> void:
 	if progress == null or _def.is_empty():
 		return
-	var target := int(_def.get("target_score", 1))
-	progress.value = clampf(100.0 * float(_level_score) / float(maxi(1, target)), 0.0, 100.0)
+	var frac := LevelDefs.goal_progress(_def, _level_score, _collected, _stats)
+	progress.value = clampf(100.0 * frac, 0.0, 100.0)
 
 
 func _update_moves_label() -> void:
@@ -107,11 +169,7 @@ func _update_moves_label() -> void:
 func _update_goal_label() -> void:
 	if goal_label == null or _def.is_empty():
 		return
-	var parts := ["Score %d/%d" % [_level_score, int(_def.get("target_score", 0))]]
-	for t in _def.get("collect", {}):
-		parts.append("%s %d/%d" % [str(_TYPE_NAMES.get(t, "Piece %d" % t)),
-			int(_collected.get(t, 0)), int(_def["collect"][t])])
-	goal_label.text = "Goal: " + "  +  ".join(parts)
+	goal_label.text = "Goal: " + LevelDefs.goal_text(_def, _stats)
 
 
 ## Legacy path (test_core #11): decrement the level counter and end the

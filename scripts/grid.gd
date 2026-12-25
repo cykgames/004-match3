@@ -23,6 +23,19 @@ const PIECE_FX_COLORS := {
 	8: Color(0.50, 0.95, 0.25),
 	9: Color(1.00, 0.30, 0.45),
 	10: Color(1.00, 0.95, 0.25),
+	# Types 11-22: extended themes (docs/design/pieces_art.md).
+	11: Color(1.00, 0.37, 0.64),  # CAT pink
+	12: Color(1.00, 0.18, 0.38),  # ROSE red-pink
+	13: Color(0.00, 0.81, 1.00),  # BALLOON cyan
+	14: Color(1.00, 0.62, 0.11),  # CLOCK orange
+	15: Color(0.18, 0.61, 1.00),  # MARBLE blue
+	16: Color(0.88, 0.48, 0.16),  # CHOCOLATE caramel
+	17: Color(0.24, 0.90, 0.55),  # DESSERT mint
+	18: Color(1.00, 0.30, 0.55),  # DONUT pink
+	19: Color(0.72, 0.42, 1.00),  # PLANET violet
+	20: Color(1.00, 0.42, 0.10),  # BLACK_HOLE accretion orange
+	21: Color(1.00, 0.84, 0.04),  # SUN yellow
+	22: Color(0.70, 0.53, 1.00),  # SPINNING_TOP violet
 }
 ## Chain escalation cap: each special blast wave adds +1 multiplier up to this.
 const MAX_CHAIN_BONUS := 4
@@ -218,6 +231,9 @@ func on_swap_requested(a, b) -> void:
         _specials_armed = true
         _pending_special_clear = plan
         _last_swap_cells = [a.index, b.index]
+        if a.special != Piece.Special.NONE and b.special != Piece.Special.NONE:
+            Events.special_combo.emit(int(a.special), int(b.special))
+            _play_combo_plan_fx(a, b)
         if fx != null and fx.has_method("play_event_fx"):
             fx.play_event_fx("swap", b.position, Color.WHITE, 0)
     unlock_actions()
@@ -415,6 +431,7 @@ func try_next_match() -> void:
             if sp != null and is_instance_valid(sp):
                 sp.make_special(spawn_kind, int(sp._piece_res.type))
                 _special_created += 1
+                Events.special_created.emit(int(spawn_kind), int(sp._piece_res.type))
                 _spawn_special_create_fx(sp, spawn_kind)
 
         var scored_pieces: Array = []
@@ -587,7 +604,7 @@ func _expand_chain(seeds: Array) -> Array:
         var wave: int = int(cleared[i]) + 1
         if wave > MAX_CHAIN_WAVES:
             continue
-        _chain_origins.append([i, p.special])
+        _chain_origins.append([i, p.special, wave])
         var added: Array = []
         for t in _blast_targets(i, p):
             if _blast_ok(t) and not cleared.has(t):
@@ -597,6 +614,8 @@ func _expand_chain(seeds: Array) -> Array:
             queue.append_array(added)
             max_wave = maxi(max_wave, wave)
     _chain_bonus = mini(max_wave, MAX_CHAIN_BONUS)
+    if not _chain_origins.is_empty():
+        Events.chain_reacted.emit(_chain_origins.size(), max_wave)
     var out: Array = cleared.keys()
     out.sort()
     return out
@@ -720,8 +739,42 @@ func _spawn_chain_fx(origins: Array, combo: int) -> void:
             Piece.Special.STRIPED_V: fx_kind = "stripe_v"
             Piece.Special.BOMB: fx_kind = "bomb"
             Piece.Special.RAINBOW: fx_kind = "rainbow"
-        fx.play_event_fx(fx_kind, p.position, col, combo)
+        # Stagger by BFS wave so the chain visually propagates instead of
+        # flashing all origins at once (docs/design/fx.md T4).
+        var delay := 0.0
+        if entry.size() > 2:
+            delay = float(int(entry[2]) - 1) * 0.07
+        if delay <= 0.0:
+            fx.play_event_fx(fx_kind, p.position, col, combo)
+        else:
+            var timer := get_tree().create_timer(delay)
+            var cb := func() -> void:
+                if is_instance_valid(p):
+                    fx.play_event_fx(fx_kind, p.position, col, combo)
+            timer.timeout.connect(cb, CONNECT_ONE_SHOT)
     fx.shake(minf(0.35 + 0.12 * minf(float(origins.size()), 4.0), 0.9), 0.20)
+
+## Dedicated FX for a special+special swap (docs/design/fx.md T5): one
+## flourish per plan shape, fired once at the swap center.
+func _play_combo_plan_fx(a: Piece, b: Piece) -> void:
+    var fx = _fx_pool()
+    if fx == null or not fx.has_method("play_event_fx"):
+        return
+    var center: Vector2 = b.position
+    var sa: int = int(a.special)
+    var sb: int = int(b.special)
+    var is_stripe_a := sa == Piece.Special.STRIPED_H or sa == Piece.Special.STRIPED_V
+    var is_stripe_b := sb == Piece.Special.STRIPED_H or sb == Piece.Special.STRIPED_V
+    if sa == Piece.Special.RAINBOW or sb == Piece.Special.RAINBOW:
+        fx.play_event_fx("rainbow", center, Color.WHITE, 0)
+    elif is_stripe_a and is_stripe_b:
+        fx.play_event_fx("cross", center, Color.WHITE, 0)
+    elif sa == Piece.Special.BOMB and sb == Piece.Special.BOMB:
+        fx.play_event_fx("mega_bomb", center, Color(1.0, 0.72, 0.35), 0)
+    elif (is_stripe_a and sb == Piece.Special.BOMB) or (sa == Piece.Special.BOMB and is_stripe_b):
+        fx.play_event_fx("storm", center, Color(1.0, 0.82, 0.45), 0)
+    else:
+        fx.play_event_fx("combo_big", center, Color(1.0, 0.9, 0.5), 0)
 
 ## W5 polish: spawn pooled match FX (particle bursts per scored piece, plus
 ## a floating label for big matches / combos). Uses the FxPool ring buffers,

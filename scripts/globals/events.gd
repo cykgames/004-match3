@@ -26,6 +26,13 @@ signal piece_type_matched(counts: Dictionary)
 signal match_resolution_finished()
 signal level_cleared(level: int, stars: int, score: int)
 signal level_failed(level: int, score: int)
+## Goal-system hooks (docs/design/variations.md H1-H3):
+## special_created fires once per special piece born from a 4/T/5 match.
+## chain_reacted fires once per chain expansion with (origins, max_wave_raw).
+## special_combo fires when a swap combines two special pieces.
+signal special_created(kind: int, piece_type: int)
+signal chain_reacted(count: int, max_wave: int)
+signal special_combo(kind_a: int, kind_b: int)
 
 # todo: remove all of them and work with signals.
 ## Gobal variables.

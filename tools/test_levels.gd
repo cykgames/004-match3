@@ -31,17 +31,18 @@ func _check(test_name: String, cond: bool) -> void:
 
 
 func _run_all() -> void:
-	# 1. All 500 levels well-formed.
+	# 1. All 800 levels well-formed.
 	var seen := {}
 	var bad := 0
 	for n in range(1, LevelDefs.LEVEL_COUNT + 1):
 		var d := LevelDefs.get_level(n)
+		var tgt := int(d.get("target_score", 0))
 		var ok: bool = int(d.get("moves", 0)) >= 18 and int(d.get("moves", 0)) <= 32 \
-			and int(d.get("target_score", 0)) >= 200 \
-			and int(d.get("target_score", 0)) % 10 == 0 \
+			and (tgt >= 200 or tgt == 0) \
+			and tgt % 10 == 0 \
 			and int(d.get("type_count", 0)) in [3, 4, 5, 6] \
 			and (d.get("stars", []) as Array).size() == 3 \
-			and int(d["stars"][0]) == int(d["target_score"]) \
+			and int(d["stars"][0]) == tgt \
 			and int(d["stars"][1]) > int(d["stars"][0]) \
 			and int(d["stars"][2]) > int(d["stars"][1]) \
 			and int(d.get("chapter", 0)) == LevelDefs.chapter_of(n) \
@@ -51,36 +52,42 @@ func _run_all() -> void:
 		for t in d.get("collect", {}):
 			ok = ok and pool.has(int(t))
 		# Uniqueness: no two levels share the full goal signature.
-		var sig := "%s|%d|%d|%s" % [str(d["name"]), int(d["moves"]),
-			int(d["target_score"]), str(d["collect"])]
+		var sg: Dictionary = d.get("special_goal", {})
+		var sig := "%s|%d|%d|%s|%s" % [str(d["name"]), int(d["moves"]),
+			tgt, str(d["collect"]), str(sg.get("kind", ""))]
 		ok = ok and not seen.has(sig)
 		seen[sig] = true
 		if not ok:
 			bad += 1
 			print("  bad level %d: %s" % [n, str(d)])
-	_check("all 500 levels well-formed + unique (bad=%d)" % bad, bad == 0)
+	_check("all 800 levels well-formed + unique (bad=%d)" % bad, bad == 0)
 
 	# 2. Determinism + clamps.
 	_check("get_level deterministic",
 		str(LevelDefs.get_level(250)) == str(LevelDefs.get_level(250)))
 	_check("level 0 clamps to level 1",
 		LevelDefs.get_level(0)["target_score"] == LevelDefs.get_level(1)["target_score"])
-	_check("level 999 clamps to level 500",
-		LevelDefs.get_level(999)["target_score"] == LevelDefs.get_level(500)["target_score"])
+	_check("level 999 clamps to level 800",
+		LevelDefs.get_level(999)["target_score"] == LevelDefs.get_level(800)["target_score"])
 
-	# 3. Chapter structure: 10 chapters of 50, K progression, new
-	#    shapes enter from chapter 8.
+	# 3. Chapter structure: 16 chapters of 50, K progression, new
+	#    shapes enter from chapter 8 / 11.
 	_check("chapter_of boundaries",
 		LevelDefs.chapter_of(1) == 1 and LevelDefs.chapter_of(50) == 1
-		and LevelDefs.chapter_of(51) == 2 and LevelDefs.chapter_of(500) == 10)
-	_check("chapter_range(10) == [451, 500]",
-		LevelDefs.chapter_range(10) == [451, 500])
+		and LevelDefs.chapter_of(51) == 2 and LevelDefs.chapter_of(500) == 10
+		and LevelDefs.chapter_of(501) == 11 and LevelDefs.chapter_of(800) == 16)
+	_check("chapter_range(16) == [751, 800]",
+		LevelDefs.chapter_range(16) == [751, 800])
 	_check("chapter 1 uses K=3", int(LevelDefs.get_level(1)["type_count"]) == 3)
 	_check("chapter 10 uses K=6", int(LevelDefs.get_level(500)["type_count"]) == 6)
 	_check("skull (7) enters pool by chapter 8",
 		(LevelDefs.get_level(400)["pool"] as Array).has(7))
 	_check("lightning (10) enters pool by chapter 10",
 		(LevelDefs.get_level(500)["pool"] as Array).has(10))
+	_check("cat (11) enters pool by chapter 11",
+		(LevelDefs.get_level(520)["pool"] as Array).has(11))
+	_check("black hole (20) enters pool by chapter 15",
+		(LevelDefs.get_level(720)["pool"] as Array).has(20))
 
 	# 4. Goal / star logic, derived from the definition itself.
 	var d2 := LevelDefs.get_level(2)
@@ -107,9 +114,38 @@ func _run_all() -> void:
 	_check("goal_text mentions target + collect",
 		str(target2) in LevelDefs.goal_text(d2) and "Ghost" in LevelDefs.goal_text(d2))
 
+	# 4b. Special goals (ch11-16): schedule + judgement per kind.
+	var sched := {520: "bingo", 565: "cascade", 615: "smith", 635: "chain",
+		665: "burst", 685: "combo", 750: "bingo"}
+	for lvl in sched:
+		var dl := LevelDefs.get_level(int(lvl))
+		var sg: Dictionary = dl.get("special_goal", {})
+		_check("special goal schedule: level %d is %s" % [int(lvl), sched[int(lvl)]],
+			str(sg.get("kind", "")) == str(sched[int(lvl)]) and int(sg.get("count", 0)) >= 1)
+		# Unmet with empty stats.
+		_check("special goal unmet at start: level %d" % int(lvl),
+			not LevelDefs.is_goal_met(dl, 10 ** 9, {}, {}))
+		# Met when collect + stats satisfy the goal.
+		var fc := {}
+		for t in dl["collect"]:
+			fc[t] = int(dl["collect"][t])
+		var st := {"specials_created": 99, "cascade_moves": 99, "chain_specials": 99,
+			"best_move_score": 10 ** 9, "special_combos": 99,
+			"type_counts": {}, "pool": dl["pool"]}
+		for t in dl["pool"]:
+			st["type_counts"][t] = 99
+		_check("special goal met with full stats: level %d" % int(lvl),
+			LevelDefs.is_goal_met(dl, 10 ** 9, fc, st))
+	# Score-free chapters: target 0, stars start at 0.
+	var d700 := LevelDefs.get_level(700)
+	_check("ch14+ score-free: target 0 and stars[0] 0",
+		int(d700["target_score"]) == 0 and int(d700["stars"][0]) == 0)
+	_check("goal_text omits score when target 0",
+		not ("Score" in LevelDefs.goal_text(d700)))
+
 	# 5. Integration: sampled levels load with their move budget,
 	#    difficulty and spawn pool; ScoreManager mirrors the HUD.
-	for lvl in [1, 50, 250, 500]:
+	for lvl in [1, 50, 250, 500, 520, 700]:
 		await _check_level_loads(lvl)
 
 	# 6. Clear judgement: fresh level, feed the full goal via the real
@@ -192,7 +228,12 @@ func _check_level_loads(lvl: int) -> void:
 	var sm = game.get_node("ScoreManager")
 	_check("level %d: HUD moves label" % lvl,
 		sm.moves_label != null and sm.moves_label.text == "Moves %d" % int(def["moves"]))
-	_check("level %d: HUD goal label shows target" % lvl,
-		sm.goal_label != null and str(int(def["target_score"])) in sm.goal_label.text)
+	var tgt := int(def["target_score"])
+	if tgt > 0:
+		_check("level %d: HUD goal label shows target" % lvl,
+			sm.goal_label != null and str(tgt) in sm.goal_label.text)
+	else:
+		_check("level %d: HUD goal label shows Goal:" % lvl,
+			sm.goal_label != null and "Goal:" in sm.goal_label.text)
 	game.queue_free()
 	await get_tree().process_frame

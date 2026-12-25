@@ -88,6 +88,9 @@ func on_level_cleared(level: int, stars: int, score: int) -> void:
     _save_progress()
     _current_chapter = LevelDefs.chapter_of(_unlocked_level)
     _build_level_select()
+    var fx = get_tree().get_first_node_in_group("fx_pool")
+    if fx != null and fx.has_method("celebrate_level_clear"):
+        fx.call("celebrate_level_clear", stars)
     _show_level_result(true, level, stars, int(score))
 
 func on_level_failed(level: int, score: int) -> void:
