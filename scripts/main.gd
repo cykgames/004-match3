@@ -24,8 +24,11 @@ var _stars: Dictionary = {}
 var _current_chapter := 1
 
 func _ready():
-    # Desktop convenience only; on phones the window IS the screen.
-    if not (OS.has_feature("android") or OS.has_feature("ios")):
+    # Desktop convenience only; on phones and in the browser the window IS the
+    # screen. On web the canvas is already the browser viewport (device pixels),
+    # so doubling it zoomed the whole 216x384 UI to 2x and cropped it (only a
+    # 2.5-column slice of the level grid was visible on a phone).
+    if not (OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("web")):
         get_window().size *= 2
         get_window().position = Vector2.ZERO
     Events.game_over.connect(on_game_over)
@@ -182,12 +185,32 @@ func _go_back():
     else:
         get_tree().quit()
 
+## Compact tile look for the 50 level buttons: the shared theme 9-patch
+## button needs 12px content margins on every side (min height 37), so 9
+## rows of levels alone were 365px tall and pushed the whole title menu
+## off a 216x384 screen. These flat boxes keep the same grey-blue tile
+## colour at ~19px per row so the grid fits inside the menu's scroll area.
+const LEVEL_TILE_BG := Color(0.663, 0.718, 0.706)
+const LEVEL_TILE_BORDER := Color(0.78, 0.83, 0.82)
+
+static func _level_tile_box(bg: Color, border: Color) -> StyleBoxFlat:
+    var sb := StyleBoxFlat.new()
+    sb.bg_color = bg
+    sb.border_color = border
+    sb.set_border_width_all(1)
+    sb.set_corner_radius_all(3)
+    sb.content_margin_left = 2
+    sb.content_margin_right = 2
+    sb.content_margin_top = 1
+    sb.content_margin_bottom = 1
+    return sb
+
 ## Level-select buttons for the current chapter (50 levels) on the
 ## title screen; locked levels are disabled. Only the current chapter
 ## is built, so the menu stays light with 500 levels. Rebuilt whenever
 ## progress or the chapter changes.
 func _build_level_select() -> void:
-    var container := get_node_or_null("MainMenuUI/Background/MarginContainer/HBoxContainer/LevelSelect") as GridContainer
+    var container := get_node_or_null("MainMenuUI/Background/MarginContainer/HBoxContainer/LevelScroll/LevelSelect") as GridContainer
     if container == null:
         return
     _current_chapter = clampi(_current_chapter, 1, LevelDefs.CHAPTER_COUNT)
@@ -196,26 +219,59 @@ func _build_level_select() -> void:
     if lbl != null:
         lbl.text = "Chapter %d: %s (%d-%d)" % [_current_chapter,
             LevelDefs.chapter_name(rng_range[0]), rng_range[0], rng_range[1]]
-    var prev_btn := get_node_or_null("MainMenuUI/Background/MarginContainer/HBoxContainer/PrevChapter") as Button
+    var prev_btn := get_node_or_null("MainMenuUI/Background/MarginContainer/HBoxContainer/ChapterRow/PrevChapter") as Button
     if prev_btn != null:
         prev_btn.disabled = _current_chapter <= 1
-    var next_btn := get_node_or_null("MainMenuUI/Background/MarginContainer/HBoxContainer/NextChapter") as Button
+    var next_btn := get_node_or_null("MainMenuUI/Background/MarginContainer/HBoxContainer/ChapterRow/NextChapter") as Button
     if next_btn != null:
         next_btn.disabled = _current_chapter >= LevelDefs.CHAPTER_COUNT
-    var cont := get_node_or_null("MainMenuUI/Background/MarginContainer/HBoxContainer/Continue") as Button
+    var cont := get_node_or_null("MainMenuUI/Background/MarginContainer/HBoxContainer/StartRow/Continue") as Button
     if cont != null:
         cont.disabled = _unlocked_level <= 1
         cont.text = "Continue · Lv %d" % mini(_unlocked_level, LevelDefs.LEVEL_COUNT)
     for c in container.get_children():
         c.queue_free()
+    var sb_normal := _level_tile_box(LEVEL_TILE_BG, LEVEL_TILE_BORDER)
+    var sb_hover := _level_tile_box(LEVEL_TILE_BG.lightened(0.14), LEVEL_TILE_BORDER)
+    var sb_pressed := _level_tile_box(LEVEL_TILE_BG.darkened(0.18), LEVEL_TILE_BORDER)
+    var sb_disabled := _level_tile_box(Color(0.42, 0.48, 0.49), Color(0.5, 0.56, 0.57))
+    var sb_focus := StyleBoxEmpty.new()
     for i in range(int(rng_range[0]), int(rng_range[1]) + 1):
         var b := Button.new()
-        b.custom_minimum_size = Vector2(0, 26)
+        b.custom_minimum_size = Vector2(0, 18)
+        b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        b.add_theme_font_size_override("font_size", 11)
+        b.add_theme_stylebox_override("normal", sb_normal)
+        b.add_theme_stylebox_override("hover", sb_hover)
+        b.add_theme_stylebox_override("pressed", sb_pressed)
+        b.add_theme_stylebox_override("disabled", sb_disabled)
+        b.add_theme_stylebox_override("focus", sb_focus)
+        b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.55))
         b.text = "%d%s" % [i, " ★" if int(_stars.get(i, 0)) > 0 else ""]
         b.disabled = i > _unlocked_level
         var lvl := i
         b.pressed.connect(func(): start_level(lvl))
         container.add_child(b)
+    var scroll := get_node_or_null("MainMenuUI/Background/MarginContainer/HBoxContainer/LevelScroll") as ScrollContainer
+    if scroll != null:
+        scroll.scroll_vertical = 0
+        _scroll_to_unlocked.call_deferred(scroll, container, int(rng_range[0]), int(rng_range[1]))
+
+## Keep the next level to play inside the level scroll area (the grid is
+## taller than its viewport: 50 levels = 9 rows).
+func _scroll_to_unlocked(scroll: ScrollContainer, grid: GridContainer, first: int, last: int) -> void:
+    if not is_instance_valid(scroll) or not is_instance_valid(grid):
+        return
+    var idx := clampi(_unlocked_level, first, last) - first
+    if idx < 0 or idx >= grid.get_child_count():
+        return
+    var btn := grid.get_child(idx) as Control
+    if btn == null:
+        return
+    var view_h := scroll.size.y
+    var max_scroll := maxf(0.0, grid.size.y - view_h)
+    var want := btn.position.y - (view_h - btn.size.y) * 0.5
+    scroll.scroll_vertical = int(clampf(want, 0.0, max_scroll))
 
 func _on_btn_continue_pressed() -> void:
     start_level(mini(_unlocked_level, LevelDefs.LEVEL_COUNT))
