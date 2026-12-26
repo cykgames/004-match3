@@ -173,9 +173,14 @@ def _candy_light(mask):
     rim = rim * rim * (3.0 - 2.0 * rim)
     outline = np.clip(1.0 - depth / 0.14, 0.0, 1.0)
     hl = np.exp(-0.5 * (((u + 0.34) / 0.62) ** 2 + ((v + 0.40) / 0.60) ** 2))
-    k = 0.44 + 0.74 * hl
-    k = k * (0.58 + 0.42 * rim)
-    k = k * (1.0 - 0.45 * outline)
+    # Brightness pass (2026-12-26): raise the diffuse floor and soften the
+    # rim/outline darkening so the candy body reads light and vivid instead of
+    # shading down to ~25% at the bottom edge. Cap at 1.0 so the base hue is
+    # never channel-clipped (clipping would wash the saturation out).
+    k = 0.66 + 0.46 * hl
+    k = k * (0.80 + 0.22 * rim)
+    k = k * (1.0 - 0.26 * outline)
+    k = np.clip(k, 0.0, 1.0)
     return k.astype(np.float32), depth, u, v
 
 
@@ -206,7 +211,7 @@ def _hue_safe_clip(rgb):
     return np.clip(rgb * scale, 0.0, 1.0)
 
 
-def shade_piece(mask, hue: float, sat: float = 0.88, val: float = 0.99):
+def shade_piece(mask, hue: float, sat: float = 0.94, val: float = 1.0):
     k, depth, u, v = _candy_light(mask)
     base = _base_rgb(hue, sat, val)
     rgb = base[None, None, :] * k[..., None]

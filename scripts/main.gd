@@ -190,8 +190,8 @@ func _go_back():
 ## rows of levels alone were 365px tall and pushed the whole title menu
 ## off a 216x384 screen. These flat boxes keep the same grey-blue tile
 ## colour at ~19px per row so the grid fits inside the menu's scroll area.
-const LEVEL_TILE_BG := Color(0.663, 0.718, 0.706)
-const LEVEL_TILE_BORDER := Color(0.78, 0.83, 0.82)
+const LEVEL_TILE_BG := Color(0.80, 0.87, 0.87)
+const LEVEL_TILE_BORDER := Color(0.92, 0.96, 0.97)
 
 static func _level_tile_box(bg: Color, border: Color) -> StyleBoxFlat:
     var sb := StyleBoxFlat.new()
@@ -234,7 +234,7 @@ func _build_level_select() -> void:
     var sb_normal := _level_tile_box(LEVEL_TILE_BG, LEVEL_TILE_BORDER)
     var sb_hover := _level_tile_box(LEVEL_TILE_BG.lightened(0.14), LEVEL_TILE_BORDER)
     var sb_pressed := _level_tile_box(LEVEL_TILE_BG.darkened(0.18), LEVEL_TILE_BORDER)
-    var sb_disabled := _level_tile_box(Color(0.42, 0.48, 0.49), Color(0.5, 0.56, 0.57))
+    var sb_disabled := _level_tile_box(Color(0.52, 0.60, 0.63), Color(0.62, 0.70, 0.73))
     var sb_focus := StyleBoxEmpty.new()
     for i in range(int(rng_range[0]), int(rng_range[1]) + 1):
         var b := Button.new()

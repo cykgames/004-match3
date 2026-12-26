@@ -24,11 +24,11 @@ static func _spooky_night() -> Dictionary:
 		"display_name": "Spooky Night",
 		"layers": [
 			{"name": "LayerFar_MoonlitSky", "kind": "gradient", "parallax": 0.15,
-				"color_a": Color(0.16, 0.20, 0.42), "color_b": Color(0.28, 0.20, 0.50)},
+				"color_a": Color(0.28, 0.34, 0.64), "color_b": Color(0.44, 0.34, 0.74)},
 			{"name": "LayerMid_BatHills", "kind": "silhouette", "parallax": 0.45,
-				"color": Color(0.14, 0.16, 0.32), "hill_seed": 1.7, "hill_base": 250.0},
+				"color": Color(0.24, 0.27, 0.50), "hill_seed": 1.7, "hill_base": 250.0},
 			{"name": "LayerNear_FogBand", "kind": "band", "parallax": 0.80,
-				"color": Color(0.30, 0.24, 0.48, 0.55), "band_y": 300.0, "band_h": 60.0},
+				"color": Color(0.48, 0.42, 0.72, 0.55), "band_y": 300.0, "band_h": 60.0},
 		],
 		"decor": [
 			{"name": "Decor_Moon", "kind": "disc", "color": Color(0.95, 0.90, 0.70),
@@ -41,11 +41,11 @@ static func _spooky_night() -> Dictionary:
 				"pos": Vector2(40, 90)},
 		],
 		"frame": {"corner_radius": 2.0, "border_width": 3,
-			"border_color": Color(0.55, 0.35, 0.75), "bg_color": Color(0.10, 0.07, 0.16, 0.35)},
+			"border_color": Color(0.72, 0.52, 0.95), "bg_color": Color(0.16, 0.12, 0.28, 0.35)},
 		"ambient": {"name": "Ambient_EmberMotes", "amount": 10, "lifetime": 3.2,
 			"gravity": Vector3(0, -14, 0), "color": Color(1.0, 0.62, 0.25, 0.8), "velocity": 12.0},
-		"ui": {"topbar_bg": Color(0.11, 0.09, 0.20), "bottombar_bg": Color(0.11, 0.09, 0.20),
-			"accent": Color(0.55, 0.35, 0.75), "progress_fill": Color(0.89, 0.49, 0.29)},
+		"ui": {"topbar_bg": Color(0.17, 0.14, 0.32), "bottombar_bg": Color(0.17, 0.14, 0.32),
+			"accent": Color(0.72, 0.52, 0.95), "progress_fill": Color(1.0, 0.60, 0.36)},
 	}
 
 ## Theme 1 — bright candy morning: pastel sky gradient, cloud bank,
